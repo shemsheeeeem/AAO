@@ -301,7 +301,7 @@ function jobHtml(j){
 function appHtml(a){
   var APP={submitted:"Applied",shortlisted:"Shortlisted",withdrawn:"Withdrawn",rejected:"Not selected",hired:"Hired"};
   return '<div class="app"><div>'+person(a.applicant)+' '+badge(a.status==="submitted"?"open":a.status,APP[a.status]||a.status)+(a.applicant&&a.applicant.profile_status==="hidden"?' '+badge("hidden","Profile hidden"):'')+flag(a.flagged)+'</div>'+
-    '<div class="meta">'+when(a.created_at)+' · Price: '+(a.proposed_amount===null?"not given":"$"+E(a.proposed_amount))+' · Can start: '+E(START[a.start_when]||a.start_when)+'</div>'+
+    '<div class="meta">'+when(a.created_at)+(a.proposed_amount===null?"":' · Price: $'+E(a.proposed_amount))+' · Can start: '+E(START[a.start_when]||a.start_when)+'</div>'+
     '<p class="msg">'+E(a.letter)+'</p></div>';
 }
 function msgHtml(m){
