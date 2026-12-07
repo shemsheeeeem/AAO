@@ -4438,7 +4438,7 @@ V.home = function(){
   '<section class="home-intro" id="intro" aria-label="Amazing Assistants Online introduction">'+
     '<div class="home-intro-frame">'+
       '<video class="home-intro-video" id="homeIntroVideo" autoplay muted playsinline webkit-playsinline controls preload="auto" aria-label="AAO introduction video">'+
-        '<source src="media/aao-intro-voiceover.mp4" type="video/mp4">'+
+        '<source src="https://files.leadconnectorhq.com/file/6b093cc866f2f87a81023eae/aao-intro-32s-christina.mp4" type="video/mp4">'+
       '</video>'+
     '</div>'+
   '</section>'+
@@ -4477,7 +4477,6 @@ V.home = function(){
   '<section class="sec"><div class="wrap">'+missionBlock()+'</div></section>'+
   founderSection()+
   whyFilipinoTeaser()+
-  teamSection()+
   closing();
 };
 function featuredCard(t,i){
@@ -5091,7 +5090,6 @@ V.about = function(){
   '<section class="sec glow"><div class="wrap"><div class="sec-head"><h2>Our brand promise.</h2><p>Helping business owners find assistants who are in it with them, and giving those assistants stable work worth staying for.</p></div><div class="infos">'+
    [["Client success","Helping business owners find dependable support and build lasting teams."],["Assistant success","Stable work and ongoing training, so the people supporting you are reliable and want to stay."],["Operational excellence","Running the marketplace with consistent processes, transparent standards, and responsive support."]].map(function(r,k){return '<div class="info v-'+["sky","sand","navy"][k%3]+'"><h3>'+r[0]+'</h3><p>'+r[1]+'</p></div>';}).join("")+
   '</div></div></section>'+
-  teamSection()+
   closing();
 };
 
@@ -5279,16 +5277,12 @@ function jobDetailMeta(j){
 }
 function jobApplyPanel(j,m){
   var u=getDemoUser();
-  var budget=payFull(j);
   var ask='<div class="jd-ask"><strong>How to stand out</strong>'+m.tip+"</div>";
-  var sums='<dl class="jd-sum"><div><dt>Client budget</dt><dd>'+budget+'</dd></div><div><dt>Applicants</dt><dd>'+m.applicants+'</dd></div></dl>';
+  var sums='<dl class="jd-sum"><div><dt>Applicants</dt><dd>'+m.applicants+'</dd></div></dl>';
   if(u&&u.role==="va"){
-    var defPay=j.pay||"";
     return '<div class="jd-apply"><h2>Send a letter.</h2>'+sums+ask+
       '<form class="jd-form" id="japf">'+
-        '<label class="field">Your price for the project<div class="jd-price"><span class="cur">$</span><input id="jap-pay" name="pay" type="number" min="1" step="1" value="'+defPay+'" required><span class="unit">'+(j.payUnit==="hr"?"USD / hr":(j.payUnit==="mo"?"USD / mo":"USD total"))+'</span></div></label>'+
         '<label class="field">Can start<select id="jap-start" name="start"><option>Immediately</option><option>Within a week</option><option>In 2 weeks</option><option>In a month</option></select></label>'+
-        '<label class="field">Link to similar work<input id="jap-link" name="link" type="url" placeholder="https://"></label>'+
         '<label class="field">Letter<textarea id="jap-letter" name="letter" required minlength="20" placeholder="Say why you fit this role. At least 20 characters."></textarea></label>'+
         '<button class="btn btn-gold btn-block" type="submit">Submit application</button>'+
         '<div class="notice" id="jnote" role="status"></div>'+
@@ -5316,14 +5310,12 @@ V.jobLive = function(j){
   var paySub=paySubText(j);
   var skills=(j.skills&&j.skills.length)?j.skills.map(function(s){return '<span class="jd-tag">'+s+"</span>";}).join(""):"";
   var posted=agoLabel(j.created);
-  var budget='<dl class="jd-sum"><div><dt>Budget</dt><dd>'+payFull(j)+'</dd></div><div><dt>Type</dt><dd>'+j.type+'</dd></div></dl>';
+  var budget='<dl class="jd-sum"><div><dt>Type</dt><dd>'+j.type+'</dd></div></dl>';
   var panel;
   if(u&&u.role==="va"){
-    /* The designed "Send a letter" form, unchanged; only the made-up applicant count in the summary is left out. */
-    var defPay=j.pay||"";
+    /* The designed "Send a letter" form; the made-up applicant count, the budget box and the price field (Dec 1) are left out. */
     panel='<div class="jd-apply"><h2>Send a letter.</h2>'+budget+'<div class="jd-ask"><strong>How to stand out</strong>In your letter, name one similar project and how soon you can start. Show samples in your portfolio pages; outside links are not shared.</div>'+
       '<form class="jd-form" id="japf">'+
-        '<label class="field">Your price for the project<div class="jd-price"><span class="cur">$</span><input id="jap-pay" name="pay" type="number" min="1" step="1" value="'+defPay+'" required><span class="unit">'+(j.payUnit==="hr"?"USD / hr":(j.payUnit==="mo"?"USD / mo":"USD total"))+'</span></div></label>'+
         '<label class="field">Can start<select id="jap-start" name="start"><option>Immediately</option><option>Within a week</option><option>In 2 weeks</option><option>In a month</option></select></label>'+
         '<label class="field">Letter<textarea id="jap-letter" name="letter" required minlength="20" placeholder="Say why you fit this role. At least 20 characters."></textarea></label>'+
         '<button class="btn btn-gold btn-block" type="submit">Submit application</button>'+
@@ -5412,7 +5404,7 @@ V.job.init = function(){
       if(letter.length>2000){note.innerHTML="<strong>That letter is too long.</strong> Please keep it under 2,000 characters.";return;}
       sending=true;
       note.innerHTML="<strong>Sending…</strong>";
-      AAOApi.applyToJob(jobId,{letter:letter,amount:($("#jap-pay")||{}).value,start:($("#jap-start")||{}).value,link:(($("#jap-link")||{}).value||"").trim()}).then(function(){
+      AAOApi.applyToJob(jobId,{letter:letter,start:($("#jap-start")||{}).value}).then(function(){
         note.innerHTML="<strong>Application sent.</strong> <a href='#va-applications'>View your applications</a>";
         lock();
       }).catch(function(err){
@@ -5436,9 +5428,7 @@ V.job.init = function(){
       var u=getDemoUser();
       all.unshift({
         jobId:(location.hash||"").replace(/^#job-/,""),
-        pay:($("#jap-pay")||{}).value||"",
         start:($("#jap-start")||{}).value||"",
-        link:($("#jap-link")||{}).value||"",
         letter:letter.trim(),
         email:u&&u.email||"",
         at:new Date().toISOString()
@@ -5697,9 +5687,6 @@ V.pricing = function(){
 };
 function founderSection(){
   return '<section class="sec sec-surface"><div class="wrap"><div class="founder-sec"><img class="founder-img" src="'+FOUNDER_PHOTO+'" alt="Toni Colina, founder of Amazing Assistants Online" width="800" height="1000" loading="lazy"><div class="founder"><div class="kicker">Meet our founder</div><h2 class="fname">Toni Colina</h2><div class="frole">Founder, Amazing Assistants Online</div><p class="lead">Born in the Philippines and based in the US since 2009, I’ve started businesses here and learned the hard way what it’s like to carry everything alone. I’ve also worked as a virtual assistant, so I know what makes the partnership work.</p><p>That’s the bridge I bring to AAO. I understand how US founders think and what they need, and I understand what it takes to develop Filipino assistants who show up like they’re right down the hall. Our training brings both together, so clients get assistants who think like partners and assistants get clients who value them.</p><p>Building this kind of partnership takes committed founders and dedicated talent. If that sounds like you, we want you.</p><a class="btn btn-navy" href="#join">Get started</a></div></div></div></section>';
-}
-function teamSection(){
-  return '<section class="sec"><div class="wrap"><div class="team-sec"><div class="team-copy"><div class="kicker">The people behind AAO</div><h2>Meet the Team</h2><p>Our team onboards, vets, trains and supports every assistant you’ll meet, and stays with you after the hire.</p><p>From your first conversation to the work you do together, a real team is in your corner.</p><a class="btn btn-navy" href="#talent">Meet our assistants</a></div><img class="team-img" src="'+TEAM_SCENE+'" alt="The Amazing Assistants Online team" width="1400" height="1046" loading="lazy"></div></div></section>';
 }
 var FAQ_GROUPS=[
  ["About AAO",[
