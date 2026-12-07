@@ -1,0 +1,9 @@
+# findmyaao.com
+# Personal pages stay out of search results: the admin page, the AAO tests and the VAs' own test reports and certificates
+# (those links are shared by the VA, never listed). Everything else on the site may be indexed.
+User-agent: *
+Disallow: /admin.html
+Disallow: /tests/
+Disallow: /pages/
+
+Sitemap: https://findmyaao.com/sitemap.xml
