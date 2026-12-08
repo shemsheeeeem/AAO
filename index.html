@@ -5914,6 +5914,12 @@ V.join.init = function(){
     if(!v){setNote(note,"<strong>Choose a path.</strong>Tell us if you want to find a job or post a job.",true);return;}
     if(!$("#jn").value.trim()||!/\S+@\S+\.\S+/.test($("#je").value)){setNote(note,"<strong>Check your details.</strong>Enter your name and a valid email.",true);return;}
     if(v==="find"&&(!($("#jskills").value||"").trim()||!($("#javail").value||"").trim())){setNote(note,"<strong>Tell us about your work.</strong>Add what work you do and your availability.",true);return;}
+    /* Clients: the business name (or, if left empty, their name) becomes the company name assistants see on jobs, so it gets the same
+       contact-details check as everything assistants write (decision 87; the server refuses it too, but only when the first job is posted). */
+    if(v==="post"){
+      var biz=($("#jorg").value||"").trim();
+      if(contactInfoIssue(biz||$("#jn").value)){setNote(note,"<strong>Check your "+(biz?"business name":"name")+".</strong>"+CONTACT_INFO_MSG,true);return;}
+    }
     if(API_ON){
       var jpw=$("#jpw").value||"";
       if(jpw.length<8){setNote(note,"<strong>Choose a longer password.</strong>Use at least 8 characters.",true);return;}
