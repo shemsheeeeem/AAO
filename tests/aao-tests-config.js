@@ -61,13 +61,20 @@
     }
     function reply(status, body) { return new Response(JSON.stringify(body), { status: status, headers: JSON_TYPE }); }
     function fail(status, message) { var e = new Error(message); e.status = status; return e; }
+    /* The API's error text: the first specific reason when it gives one (e.g. "add a writing score before approving"), else its summary. */
+    function errText(j, status) {
+      var e = j && j.error, d = e && e.details, first = null;
+      if (d && typeof d === "object") Object.keys(d).some(function (k) { var x = Array.isArray(d[k]) && d[k][0]; if (x && x.message) { first = String(x.message); return true; } return false; });
+      if (first) return first.charAt(0).toUpperCase() + first.slice(1) + ".";
+      return (e && e.message) || "Request failed (" + status + ")";
+    }
     function auth() { var t = window.AAO_TOKEN(); return t ? { Authorization: "Bearer " + t } : {}; }
     /* One call to AAO's API: returns `data`, or throws with the API's own message. */
     function api(method, url, body) {
       return realFetch(url, { method: method, credentials: "omit", headers: Object.assign({}, auth(), body !== undefined ? JSON_TYPE : {}), body: body === undefined ? undefined : JSON.stringify(body) })
         .then(function (res) {
           return res.json().catch(function () { return {}; }).then(function (j) {
-            if (!res.ok) throw fail(res.status, (j && j.error && j.error.message) || "Request failed (" + res.status + ")");
+            if (!res.ok) throw fail(res.status, errText(j, res.status));
             return j.data;
           });
         });
@@ -176,7 +183,7 @@
       /* Everything else (submit DISC / Reasoning, eligibility, reports): same address, unwrapped. */
       return realFetch(base + path + (String(query) ? "?" + query : ""), Object.assign({}, init, { credentials: "omit" })).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) {
-          if (!res.ok) return reply(res.status, { error: (j && j.error && j.error.message) || "Request failed (" + res.status + ")" });
+          if (!res.ok) return reply(res.status, { error: errText(j, res.status) });
           return reply(res.status, camel(j && "data" in j ? j.data : j));
         });
       });
