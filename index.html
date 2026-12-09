@@ -80,7 +80,8 @@ ul,ol{margin:0;padding:0;list-style:none}
 .brand img{height:38px;width:auto;aspect-ratio:1/1;background:#fff;padding:5px 9px;border-radius:8px;transition:height .3s var(--ease)}
 .scrolled .brand img{height:32px}
 .brand-name{font-family:var(--display);font-size:1.15rem;line-height:1.05;letter-spacing:.01em;color:#fff;transition:opacity .3s,max-width .3s}
-.beta-tag{align-self:center;flex:none;font-family:var(--body);font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--navy-950);background:var(--gold-400);border-radius:999px;padding:3px 8px;line-height:1}
+.beta-tag{display:none;align-self:center;flex:none;font-family:var(--body);font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--navy-950);background:var(--gold-400);border-radius:999px;padding:3px 8px;line-height:1}
+body.beta .beta-tag{display:inline-block}
 .bugbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);background:var(--navy-950);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 6px 6px 16px;font-size:.88rem;box-shadow:0 8px 28px rgba(2,15,32,.35)}
 .bugbar b{color:var(--gold-400);font-weight:700}
 .bugbar .bb-report{border:0;border-radius:999px;background:var(--gold-400);color:var(--navy-950);font:inherit;font-weight:700;padding:6px 14px;cursor:pointer}
@@ -2753,6 +2754,7 @@ p{text-wrap:pretty}
             <li><a href="#login">Log in</a></li>
             <li><a href="#faq">FAQs</a></li>
             <li><a href="#help">Help and support</a></li>
+            <li hidden data-report-li><a href="#help" data-report-bug>Report a problem</a></li>
           </ul>
         </div>
       </div>
@@ -7965,8 +7967,15 @@ function attachReport(h){
    nothing is emailed. The bar can be closed; it stays closed on this device. */
 var BUGBAR_KEY="aao_bugbar_closed";
 function bugPage(){return String(currentRoute()).split(/[?&=]/)[0].slice(0,120);}
+function initReportLink(){
+  var li=document.querySelector("[data-report-li]");
+  if(!API_ON||!li||li.getAttribute("data-ready"))return;
+  li.hidden=false;li.setAttribute("data-ready","1");
+  li.querySelector("a").addEventListener("click",function(e){e.preventDefault();openBugReport();});
+}
 function initBugBar(){
-  if(!API_ON||document.getElementById("bugbar"))return;
+  initReportLink();
+  if(!API_ON||!AAOApi.betaMode()||document.getElementById("bugbar"))return;
   var closed=false;try{closed=localStorage.getItem(BUGBAR_KEY)==="1";}catch(e){}
   if(closed)return;
   var bar=document.createElement("div");
@@ -8113,6 +8122,7 @@ if(API_ON){
   var appBox=$("#app");
   if(appBox&&!appBox.firstChild)appBox.innerHTML='<div class="boot-load" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Loading…</span></div>';
   document.body.classList.add("booting");
+  if(AAOApi.betaMode())document.body.classList.add("beta"); /* Beta tag (aao-config.js betaMode) */
   var bootShown=false;
   var bootTimer=setTimeout(function(){bootShown=true;render();},4000);
   AAOApi.ready().then(function(){

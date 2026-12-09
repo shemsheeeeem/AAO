@@ -879,6 +879,8 @@
     myJobs: myJobs, closeJob: closeJob, reopenJob: reopenJob,
     report: report,
     turnstileSiteKey: function () { return cfg.turnstileSiteKey || ""; },
+    /* betaMode: true shows the Beta tag and the "Found a bug? Report" bar (aao-config.js). Off when missing. */
+    betaMode: function () { return cfg.betaMode === true; },
     feedback: feedback, adminFeedback: adminFeedback, adminResolveFeedback: adminResolveFeedback,
     uploadPhoto: uploadPhoto, removeProfilePhoto: removeProfilePhoto,
     uploadBanner: uploadBanner, setBannerPosition: setBannerPosition, removeBanner: removeBanner,

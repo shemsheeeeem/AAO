@@ -10,10 +10,14 @@
 
    turnstileSiteKey  the PUBLIC site key of your Cloudflare Turnstile widget (Cloudflare dashboard > Turnstile). It protects the "Report" form.
                      The matching SECRET key goes only into the backend's TURNSTILE_SECRET_KEY, never here. Leave "" to show no widget (the backend
-                     in production then refuses reports without a token). Cloudflare publishes test site keys for trying this out. */
+                     in production then refuses reports without a token). Cloudflare publishes test site keys for trying this out.
+
+   betaMode          true shows the "Beta" tag next to the logo and the "Found a bug? Report" bar. Set it to false (or remove it) at launch:
+                     the Help & Support form, the footer "Report a problem" link and the admin "Bug reports & help" card keep working. */
 window.AAO_API_CONFIG = {
   apiBase: "",
   supabaseUrl: "",
   supabaseAnonKey: "",
-  turnstileSiteKey: ""
+  turnstileSiteKey: "",
+  betaMode: false
 };
