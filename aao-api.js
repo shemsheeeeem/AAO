@@ -590,6 +590,28 @@
     }
   }
 
+  /* ---------- bug reports and Help & Support messages (decision 91): saved for the AAO team on the admin page ---------- */
+  async function feedback(o) {
+    var body = { kind: o.kind, message: o.message };
+    if (o.page) body.page = String(o.page).slice(0, 300);
+    if (o.name) body.name = o.name;
+    if (o.email) body.email = o.email;
+    if (o.turnstileToken) body.turnstile_token = o.turnstileToken;
+    try {
+      await call("POST", "/feedback", body, { optionalAuth: true });
+    } catch (e) {
+      if (e.status === 429) throw ApiError(429, "RATE_LIMITED", "You have sent several messages recently. Please try again later.");
+      if (e.status === 400 && e.code === "BAD_REQUEST") throw ApiError(400, "VERIFICATION", "The verification did not pass. Please try again.");
+      if (e.status === 503) throw ApiError(503, "UNAVAILABLE", "Sending is temporarily unavailable. Please try again in a few minutes.");
+      throw e;
+    }
+  }
+  function adminFeedback(o) { o = o || {}; return adminGet("/admin/feedback" + qs({ status: o.status, kind: o.kind, limit: o.limit || 20, offset: o.offset || 0 })); }
+  async function adminResolveFeedback(id, done) {
+    var r = await call("PATCH", "/admin/feedback/" + encodeURIComponent(id), { done: !!done }, { auth: true });
+    return r.data;
+  }
+
   /* ---------- profile photo: signed upload URL, raw bytes to storage, then register the file ---------- */
   async function uploadPhoto(file) {
     if (["image/jpeg", "image/png", "image/webp"].indexOf(file.type) < 0) throw ApiError(400, "VALIDATION_ERROR", "Please choose a JPEG, PNG or WebP image.");
@@ -857,6 +879,7 @@
     myJobs: myJobs, closeJob: closeJob, reopenJob: reopenJob,
     report: report,
     turnstileSiteKey: function () { return cfg.turnstileSiteKey || ""; },
+    feedback: feedback, adminFeedback: adminFeedback, adminResolveFeedback: adminResolveFeedback,
     uploadPhoto: uploadPhoto, removeProfilePhoto: removeProfilePhoto,
     uploadBanner: uploadBanner, setBannerPosition: setBannerPosition, removeBanner: removeBanner,
     myPhotos: myPhotos, addPhoto: addPhoto, updatePhoto: updatePhoto, deletePhoto: deletePhoto,
