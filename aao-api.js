@@ -59,6 +59,21 @@
   var SIGNUP_KEY = "aao_signup_pending";
   var CONFIRMED_KEY = "aao_email_confirmed";
   var ARRIVED_VERIFIED = /[?&]verified=1(&|$)/.test(window.location.search); /* set on the confirmation link when the address is on Supabase's redirect allow-list */
+  /* When the confirmation link did NOT work (expired, already used, or replaced by a newer email), Supabase sends the person back with
+     error / error_code in the address (query or #fragment). Read it now, before anything changes the address. */
+  var LINK_ERROR = (function () {
+    try {
+      var q = new URLSearchParams(window.location.search), h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
+      return String(q.get("error_code") || h.get("error_code") || q.get("error") || h.get("error") || "").slice(0, 60);
+    } catch (e) { return ""; }
+  })();
+  var LINK_FAILED_KEY = "aao_confirm_link_failed";
+  function confirmationLinkFailed() {
+    try { return sessionStorage.getItem(LINK_FAILED_KEY) === "1"; } catch (e) { return false; }
+  }
+  function clearConfirmationLinkFailed() {
+    try { sessionStorage.removeItem(LINK_FAILED_KEY); } catch (e) { /* ignore */ }
+  }
   function signupPendingRecently() {
     try {
       var t = parseInt(localStorage.getItem(SIGNUP_KEY) || "0", 10);
@@ -69,6 +84,10 @@
      session the link may have created is dropped: the person sees a "confirmed" page and logs in on purpose. */
   async function consumeEmailConfirmation() {
     if (!(ARRIVED_WITH_CODE || ARRIVED_VERIFIED)) return false;
+    if (ARRIVED_VERIFIED && LINK_ERROR) {
+      try { sessionStorage.setItem(LINK_FAILED_KEY, "1"); } catch (e) { /* ignore */ }
+      return false;
+    }
     try { await sb().auth.getSession(); } catch (e) { /* wait for the library to finish reading the ?code= */ }
     if (recoveryPending() || resetRequestedRecently()) return false;
     if (!(ARRIVED_VERIFIED || signupPendingRecently())) return false;
@@ -340,6 +359,16 @@
     return { needsConfirmation: !r.data.session };
   }
 
+  /* A new confirmation email for an account that is not confirmed yet. Supabase answers the same way for unknown or already-confirmed
+     addresses (no account can be guessed from it) and limits how often it can be asked. */
+  async function resendConfirmation(email) {
+    var r = await sb().auth.resend({ type: "signup", email: String(email || "").trim().toLowerCase(),
+      options: { emailRedirectTo: window.location.origin + window.location.pathname + "?verified=1" } });
+    if (r.error) throw ApiError(400, "AUTH", authMessage(r.error));
+    try { localStorage.setItem(SIGNUP_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+    return true;
+  }
+
   async function signIn(email, password) {
     var r = await sb().auth.signInWithPassword({ email: email, password: password });
     if (r.error) throw ApiError(401, "AUTH", authMessage(r.error));
@@ -584,6 +613,15 @@
       img.src = url;
     });
   }
+  /* Email alerts (decision 90): the signed-in user's own switch for new-message, application and certificate emails. */
+  async function emailAlerts() {
+    var r = await call("GET", "/me/email-alerts", undefined, { auth: true, fresh: true });
+    return !!(r.data && r.data.email_alerts);
+  }
+  async function setEmailAlerts(on) {
+    var r = await call("PATCH", "/me/email-alerts", { email_alerts: !!on }, { auth: true });
+    return !!(r.data && r.data.email_alerts);
+  }
   async function identityStatus() {
     var r = await call("GET", "/me/identity", undefined, { auth: true, fresh: true });
     return r.data;
@@ -812,6 +850,7 @@
     uploadBanner: uploadBanner, setBannerPosition: setBannerPosition, removeBanner: removeBanner,
     myPhotos: myPhotos, addPhoto: addPhoto, updatePhoto: updatePhoto, deletePhoto: deletePhoto,
     myPages: myPages, addPage: addPage, updatePage: updatePage, deletePage: deletePage, addPageImage: addPageImage, deletePageImage: deletePageImage,
+    emailAlerts: emailAlerts, setEmailAlerts: setEmailAlerts,
     identityStatus: identityStatus,
     adminIdentityList: adminIdentityList, adminIdentityLink: adminIdentityLink, adminIdentityReview: adminIdentityReview,
     adminAssessmentList: adminAssessmentList, adminAssessmentLink: adminAssessmentLink, adminAssessmentReview: adminAssessmentReview,
@@ -845,6 +884,7 @@
     recoveryPending: recoveryPending,
     cancelRecovery: cancelRecovery,
     consumeEmailConfirmation: consumeEmailConfirmation,
+    confirmationLinkFailed: confirmationLinkFailed, clearConfirmationLinkFailed: clearConfirmationLinkFailed, resendConfirmation: resendConfirmation,
     emailConfirmed: emailConfirmed,
     rememberRole: rememberRole,
     lastRole: lastRole,
