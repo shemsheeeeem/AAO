@@ -5107,7 +5107,7 @@ V.talent = function(){
         '</aside>'+
         '<div class="jobs-main">'+
           '<button type="button" class="jobs-filter-toggle" id="jfilt-toggle" aria-expanded="false" aria-controls="jf"><span>Filters</span><span class="jobs-filter-meta">Category, type</span></button>'+
-          '<form class="jobs-search" id="jsearch" action="#" method="get"><input type="search" id="jq" placeholder="Search by title, skill, or company" autocomplete="off" value=""><button type="submit">Search</button></form>'+
+          '<form class="jobs-search" id="jsearch" action="#" method="get"><input type="search" id="jq" aria-label="Search jobs by title, skill, or company" placeholder="Search by title, skill, or company" autocomplete="off" value=""><button type="submit">Search</button></form>'+
           '<div class="jobs-toolbar"><span id="jcount" aria-live="polite"></span>'+(u&&u.role==="va"?'<a class="textlink" href="#dashboard">Open VA desk</a>':(u?'<a class="textlink" href="#dashboard">Open client desk</a>':'<a class="textlink" href="#join">Create an account to apply</a>'))+'</div>'+
           '<div class="jobs-list" id="jres"></div><nav class="pager" id="jpager" aria-label="Job pages"></nav>'+
         '</div>'+
@@ -5128,7 +5128,7 @@ V.talent = function(){
       '</aside>'+
       '<div class="jobs-main">'+
         '<button type="button" class="jobs-filter-toggle" id="tfilt-toggle" aria-expanded="false" aria-controls="tf"><span>Filters</span><span class="jobs-filter-meta">Field and availability</span></button>'+
-        '<form class="jobs-search" id="tsearch" action="#" method="get"><input type="search" id="tq" placeholder="Search by name, skill, or role" autocomplete="off" value=""><button type="submit">Search</button></form>'+
+        '<form class="jobs-search" id="tsearch" action="#" method="get"><input type="search" id="tq" aria-label="Search assistants by name, skill, or role" placeholder="Search by name, skill, or role" autocomplete="off" value=""><button type="submit">Search</button></form>'+
         '<div class="jobs-toolbar"><span id="tcount" aria-live="polite"></span>'+desk+'</div>'+
         '<div class="jobs-list talent-list" id="tres"></div><nav class="pager" id="tpager" aria-label="Profile pages"></nav>'+
       '</div>'+
