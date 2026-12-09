@@ -6305,7 +6305,7 @@ V.dashboardLive = function(){
     '<div class="dash-toast" id="dtoast" role="status"></div>'+
     freeNote+
     '<div class="dash-stats"><div class="dash-stat"><strong id="dl-open">…</strong><span>Open jobs</span></div><div class="dash-stat"><strong>'+(freeOn?"Free":(memOn?"On":"Off"))+'</strong><span>'+(freeOn?"Membership until "+E(freeEnd):"Membership")+'</span></div></div>'+
-    '<div class="dash-panels"><div class="dash-panel"><h2>Your jobs</h2><div id="dl-jobs"><p class="dash-note">Loading…</p></div><p class="dash-note">Signed in as '+E(u.email)+'</p></div>'+emailAlertsHtml(true)+'</div></div></section>';
+    '<div class="dash-panels"><div class="dash-panel"><h2>Your jobs</h2><div id="dl-jobs"><p class="dash-note">Loading…</p></div><p class="dash-note">Signed in as '+E(u.email)+'</p></div></div></div></section>';
 };
 V.dashboardLive.init = function(){
   var u=getDemoUser();
@@ -6339,7 +6339,6 @@ V.dashboardLive.init = function(){
     });
     return;
   }
-  bindEmailAlerts(); /* client desk: "email me when an assistant applies" (decision 90) */
   var box=$("#dl-jobs");
   function when(s){try{return new Date(s).toLocaleDateString([],{dateStyle:"medium"});}catch(e){return "";}}
   function paint(){
@@ -7187,30 +7186,6 @@ function idStatusText(st){
   if(st.status==="approved")return {label:"Verified",text:"Your identity is verified."};
   return {label:"Not accepted",text:"Your ID photo was not accepted"+(st.review_note?": "+E(st.review_note):"")+". Please upload a new, clear photo."};
 }
-/* Email alerts (decision 90): the signed-in user's own switch for new-message, application and certificate emails. Live mode only.
-   dark = the client desk style. Sign-up and password emails are not affected, so the note says so. */
-function emailAlertsHtml(dark){
-  var c=dark?"color:#B9C6DC":"";
-  return '<div class="'+(dark?"dash-panel":"app-form")+'" id="ealerts" style="margin-top:'+(dark?"18px":"26px")+'">'+
-    '<h2 style="margin:0 0 6px">Email alerts</h2>'+
-    '<label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="ealerts-on" disabled style="width:18px;height:18px;margin:3px 0 0;flex:none;color-scheme:light">'+
-    '<span>'+(dark?"Email me when an assistant applies to my jobs.":"Email me about new messages from clients and when my test certificate is ready.")+'</span></label>'+
-    '<p class="'+(dark?"dash-note":"app-note")+'" id="ealerts-note" style="margin:8px 0 0;'+c+'">Checking…</p>'+
-  '</div>';
-}
-function bindEmailAlerts(){
-  var box=$("#ealerts-on"),note=$("#ealerts-note");
-  if(!box||!note)return;
-  var base="Sign-up and password emails are always sent.";
-  AAOApi.emailAlerts().then(function(on){box.checked=on;box.disabled=false;note.textContent=base;})
-    .catch(function(){note.textContent="We could not load this setting. Please refresh the page.";});
-  box.addEventListener("change",function(){
-    var want=box.checked;box.disabled=true;note.textContent="Saving…";
-    AAOApi.setEmailAlerts(want).then(function(on){box.checked=on;note.textContent=(on?"Email alerts are on. ":"Email alerts are off. ")+base;})
-      .catch(function(){box.checked=!want;note.textContent="We could not save that. Please try again.";})
-      .then(function(){box.disabled=false;});
-  });
-}
 function idSectionHtml(){
   return '<div class="app-form" id="vid" style="margin-top:26px">'+
     '<h2 style="margin:0">Verify your identity</h2>'+
@@ -7458,7 +7433,7 @@ V.vaSettings = function(){
       '<label class="field">Email<input type="email" value="'+String(u.email||"").replace(/"/g,"&quot;")+'" readonly></label>'+
       '<p class="app-note">To change your name or other details, <a href="#va-profile">edit your profile</a>. To change your password, <a href="#forgot-password">request a reset link</a>.</p>'+
       '<div class="app-actions"><a class="btn btn-line" href="#logout">Log out</a></div>'+
-    '</div>'+idSectionHtml()+testsSectionHtml()+emailAlertsHtml(false)+'</div></div></section>':
+    '</div>'+idSectionHtml()+testsSectionHtml()+'</div></div></section>':
     '<p class="lede">Basic account preferences for this demo login. Connect these fields to your auth API later.</p>'+
     '<form class="app-form" id="vsf" novalidate>'+
       '<label class="field">Email<input type="email" id="vs-email" value="'+String(u.email||"").replace(/"/g,"&quot;")+'" readonly></label>'+
@@ -7474,7 +7449,7 @@ V.vaSettings.init = function(){
   if(!u)return;
   var form=$("#vsf"),note=$("#vs-note"),p=loadVaProfile(u);
   bindTestsSection();
-  if(!form){if(API_ON){bindIdSection();bindEmailAlerts();}return;} /* live mode: no settings form, only the ID check, test results and email alerts */
+  if(!form){if(API_ON)bindIdSection();return;} /* live mode: no settings form, only the ID check and test results */
   var prefs=localStore("aao_va_settings",{});
   $("#vs-name").value=p.name||u.name||"";
   $("#vs-notify").value=prefs[u.email]&&prefs[u.email].notify||"all";
