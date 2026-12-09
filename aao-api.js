@@ -613,15 +613,6 @@
       img.src = url;
     });
   }
-  /* Email alerts (decision 90): the signed-in user's own switch for new-message, application and certificate emails. */
-  async function emailAlerts() {
-    var r = await call("GET", "/me/email-alerts", undefined, { auth: true, fresh: true });
-    return !!(r.data && r.data.email_alerts);
-  }
-  async function setEmailAlerts(on) {
-    var r = await call("PATCH", "/me/email-alerts", { email_alerts: !!on }, { auth: true });
-    return !!(r.data && r.data.email_alerts);
-  }
   async function identityStatus() {
     var r = await call("GET", "/me/identity", undefined, { auth: true, fresh: true });
     return r.data;
@@ -850,7 +841,6 @@
     uploadBanner: uploadBanner, setBannerPosition: setBannerPosition, removeBanner: removeBanner,
     myPhotos: myPhotos, addPhoto: addPhoto, updatePhoto: updatePhoto, deletePhoto: deletePhoto,
     myPages: myPages, addPage: addPage, updatePage: updatePage, deletePage: deletePage, addPageImage: addPageImage, deletePageImage: deletePageImage,
-    emailAlerts: emailAlerts, setEmailAlerts: setEmailAlerts,
     identityStatus: identityStatus,
     adminIdentityList: adminIdentityList, adminIdentityLink: adminIdentityLink, adminIdentityReview: adminIdentityReview,
     adminAssessmentList: adminAssessmentList, adminAssessmentLink: adminAssessmentLink, adminAssessmentReview: adminAssessmentReview,
