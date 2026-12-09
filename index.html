@@ -6208,13 +6208,14 @@ V["email-confirmed"] = function(){
 /* The confirmation link did not work: expired, already used, or replaced by a newer email (each sign-up sends a new link). */
 V["email-link-failed"] = function(){
   return authShell(
-    '<div><h1>This link didn’t work</h1><p class="login-sub">The confirmation link has expired, was already used, or was replaced by a newer email. Enter your email and we’ll send you a new link. Open the newest email and click its button once.</p></div>'+
+    '<div><h1>This link didn’t work</h1><p class="login-sub">The link from your email has expired, was already used, or was replaced by a newer email. Enter your email and we’ll send you a new confirmation link. Open the newest email and click its button once.</p></div>'+
     '<form class="form" id="elf" novalidate style="width:100%">'+
       '<label class="field">Email<input type="email" id="elf-email" autocomplete="email" required></label>'+
       '<button class="btn btn-navy btn-block" type="submit" id="elf-send">Send a new confirmation link</button>'+
       '<div class="notice" id="elf-note" role="status"></div>'+
     '</form>'+
-    '<p class="login-sub" style="margin-top:14px">Already confirmed? <a href="#login">Log in</a></p>',"Get a new confirmation link.");
+    '<p class="login-sub" style="margin-top:14px">Already confirmed? <a href="#login">Log in</a></p>'+
+    '<p class="login-sub">Trying to reset your password? <a href="#forgot-password">Ask for a new reset link</a></p>',"Get a new confirmation link.");
 };
 V["email-link-failed"].init = function(){
   var form=$("#elf"),note=$("#elf-note"),btn=$("#elf-send");
