@@ -67,6 +67,18 @@
       return String(q.get("error_code") || h.get("error_code") || q.get("error") || h.get("error") || "").slice(0, 60);
     } catch (e) { return ""; }
   })();
+  /* Links sent from the Supabase dashboard (not from this site's own forms) come back in the older style, with
+     #access_token=...&type=signup in the address. When that happens the email is already confirmed. Only the type is kept; the tokens
+     are removed from the address straight away and never used (the person logs in on purpose, as with the site's own links), so they
+     do not stay in the address bar or the browser history, and the page no longer shows "We couldn't find that page" (9 Dec 2026). */
+  var LINK_TYPE = (function () {
+    try {
+      var h = new URLSearchParams(String(window.location.hash || "").replace(/^#/, ""));
+      if (!h.get("access_token")) return "";
+      try { history.replaceState(null, "", window.location.pathname + window.location.search); } catch (e) { /* ignore */ }
+      return String(h.get("type") || "unknown").slice(0, 20);
+    } catch (e) { return ""; }
+  })();
   var LINK_FAILED_KEY = "aao_confirm_link_failed";
   function confirmationLinkFailed() {
     try { return sessionStorage.getItem(LINK_FAILED_KEY) === "1"; } catch (e) { return false; }
@@ -83,11 +95,19 @@
   /* True when this visit came from the confirmation email (and not a password reset). The email is already confirmed by then, so the
      session the link may have created is dropped: the person sees a "confirmed" page and logs in on purpose. */
   async function consumeEmailConfirmation() {
-    if (!(ARRIVED_WITH_CODE || ARRIVED_VERIFIED)) return false;
-    if (ARRIVED_VERIFIED && LINK_ERROR) {
+    /* Any email link that did not work (from this site or from the Supabase dashboard) shows the "This link didn't work" page. A
+       dashboard-style password-reset link cannot be used here either; that page also points to "Forgot password". */
+    if (LINK_ERROR || LINK_TYPE === "recovery") {
       try { sessionStorage.setItem(LINK_FAILED_KEY, "1"); } catch (e) { /* ignore */ }
       return false;
     }
+    /* A dashboard-style confirmation link that worked: the same "confirmed" page as the site's own links. */
+    if (LINK_TYPE) {
+      try { localStorage.removeItem(SIGNUP_KEY); } catch (e) { /* ignore */ }
+      try { sessionStorage.setItem(CONFIRMED_KEY, "1"); } catch (e) { /* ignore */ }
+      return true;
+    }
+    if (!(ARRIVED_WITH_CODE || ARRIVED_VERIFIED)) return false;
     try { await sb().auth.getSession(); } catch (e) { /* wait for the library to finish reading the ?code= */ }
     if (recoveryPending() || resetRequestedRecently()) return false;
     if (!(ARRIVED_VERIFIED || signupPendingRecently())) return false;
