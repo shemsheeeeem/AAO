@@ -114,11 +114,11 @@ var $=function(s,r){return (r||document).querySelector(s);};
 var E=function(v){return AAOApi.esc(v==null?"":String(v));};
 var A=function(v){return AAOApi.escAttr(v==null?"":String(v));};
 var app=$("#app");
-var TABS=[["ids","Government IDs"],["tests","Test results"],["jobs","Jobs"],["messages","Messages"],["assistants","Assistants"]];
+var TABS=[["ids","Government IDs"],["tests","Test results"],["jobs","Jobs"],["messages","Messages"],["assistants","Assistants"],["bugs","Bug reports & help"]];
 var START={immediately:"Immediately",within_week:"Within a week",in_two_weeks:"In 2 weeks",in_a_month:"In a month"};
 var JOBTYPE={full_time:"Full-time",part_time:"Part-time",contract:"Project-based",one_off:"One-off"};
-var STATUS_LABEL={submitted:"Waiting",approved:"Approved",verified:"Verified",rejected:"Rejected",open:"Open",closed:"Closed",expired:"Expired",hidden:"Hidden",visible:"Visible",withdrawn:"Withdrawn",shortlisted:"Shortlisted",none:"Not sent"};
-var state={tab:"ids",review:"submitted",jobStatus:"",flagged:false,talentStatus:"",q:""};
+var STATUS_LABEL={submitted:"Waiting",approved:"Approved",verified:"Verified",rejected:"Rejected",open:"Open",closed:"Closed",expired:"Expired",hidden:"Hidden",visible:"Visible",withdrawn:"Withdrawn",done:"Done",shortlisted:"Shortlisted",none:"Not sent"};
+var state={tab:"ids",review:"submitted",jobStatus:"",flagged:false,talentStatus:"",q:"",fbStatus:"open"};
 
 function when(v){if(!v)return "";var d=new Date(v);return isNaN(d)?"":d.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});}
 function badge(s,label){return '<span class="badge s-'+A(s)+'">'+E(label||STATUS_LABEL[s]||s)+'</span>';}
@@ -156,7 +156,7 @@ function shell(){
     '<p class="lede">Pick a card to open that section.</p>'+
     '<nav class="stats" id="stats" aria-label="Sections">'+
       stat("ids","Government IDs","waiting for review")+stat("tests","Test results","waiting for review")+stat("jobs","Jobs","open now")+
-      stat("messages","Messages","with contact details")+stat("assistants","Assistants","profiles in total")+
+      stat("messages","Messages","with contact details")+stat("assistants","Assistants","profiles in total")+stat("bugs","Bug reports & help","not done yet")+
     '</nav>'+
     '<section class="card" aria-labelledby="sec-title">'+
       '<div class="panel-head"><h2 id="sec-title"></h2><span class="meta" id="sec-sub"></span></div>'+
@@ -173,7 +173,7 @@ function shell(){
   loadTab();
 }
 function stat(tab,name,sub){return '<button type="button" class="stat" data-go="'+tab+'"><span class="s-name">'+E(name)+'</span><b data-stat="'+tab+'">…</b><span class="s-sub">'+E(sub)+'</span></button>';}
-var SUB={ids:"Approve or reject ID photos. Files open in a new tab for 60 seconds.",tests:"Verify or reject test results. Files open in a new tab for 60 seconds.",jobs:"Who posted each job and who applied.",messages:"Client messages to assistants, with both emails.",assistants:"Every profile, hidden ones too, with details clients never see."};
+var SUB={bugs:"Bug reports from the Beta bar and messages from the Help & Support form. Mark each one done when it is handled.",ids:"Approve or reject ID photos. Files open in a new tab for 60 seconds.",tests:"Verify or reject test results. Files open in a new tab for 60 seconds.",jobs:"Who posted each job and who applied.",messages:"Client messages to assistants, with both emails.",assistants:"Every profile, hidden ones too, with details clients never see."};
 function count(r){var n=r.items?r.items.length:r.length;return n+((r.meta&&r.meta.has_more)?"+":"");}
 function loadStats(){
   var set=function(k,v){var el=$('[data-stat="'+k+'"]');if(el)el.textContent=v;};
@@ -185,6 +185,10 @@ function loadStats(){
     var card=$('[data-go="messages"]');if(card)card.classList.toggle("alert",r.items.length>0); /* red only when there is something to check */
   }).catch(function(){set("messages","–");});
   AAOApi.adminJobs({status:"open"}).then(function(r){set("jobs",count(r));}).catch(function(){set("jobs","–");});
+  AAOApi.adminFeedback({status:"open"}).then(function(r){
+    set("bugs",count(r));
+    var card=$('[data-go="bugs"]');if(card)card.classList.toggle("alert",r.items.length>0);
+  }).catch(function(){set("bugs","–");});
   AAOApi.adminTalentList({limit:1}).then(function(r){set("assistants",r.meta&&typeof r.meta.total==="number"?r.meta.total:count(r));}).catch(function(){set("assistants","–");});
 }
 
@@ -234,6 +238,9 @@ function drawBar(){
   }else if(state.tab==="jobs"){
     bar.innerHTML='<label for="f-job">Show</label><select id="f-job"><option value="">All jobs</option><option value="open">Open</option><option value="closed">Closed</option><option value="hidden">Hidden</option><option value="expired">Expired</option></select><button type="button" class="btn btn-sm" data-refresh>Refresh</button>';
     $("#f-job").value=state.jobStatus;$("#f-job").onchange=function(){state.jobStatus=this.value;render(false);};
+  }else if(state.tab==="bugs"){
+    bar.innerHTML='<label for="f-fb">Show</label><select id="f-fb"><option value="open">Not done yet</option><option value="done">Done</option><option value="">All</option></select><button type="button" class="btn btn-sm" data-refresh>Refresh</button>';
+    $("#f-fb").value=state.fbStatus;$("#f-fb").onchange=function(){state.fbStatus=this.value;render(false);};
   }else if(state.tab==="messages"){
     bar.innerHTML='<label for="f-flag">Show</label><select id="f-flag"><option value="">All messages</option><option value="1">Only with contact details</option></select><button type="button" class="btn btn-sm" data-refresh>Refresh</button>';
     $("#f-flag").value=state.flagged?"1":"";$("#f-flag").onchange=function(){state.flagged=!!this.value;render(false);};
@@ -250,6 +257,7 @@ function fetchPage(){
   if(state.tab==="tests")return AAOApi.adminAssessmentList(reviewStatus()).then(function(l){return {items:l,meta:{}};});
   if(state.tab==="jobs")return AAOApi.adminJobs({status:state.jobStatus,offset:offset});
   if(state.tab==="messages")return AAOApi.adminMessages({flagged:state.flagged,offset:offset});
+  if(state.tab==="bugs")return AAOApi.adminFeedback({status:state.fbStatus,offset:offset});
   return AAOApi.adminTalentList({status:state.talentStatus,q:state.q,offset:offset});
 }
 function render(append){
@@ -259,7 +267,7 @@ function render(append){
   return fetchPage().then(function(r){
     if(tab!==state.tab)return;
     items=items.concat(r.items);
-    var fn={ids:reviewHtml,tests:reviewHtml,jobs:jobHtml,messages:msgHtml,assistants:talentHtml}[tab];
+    var fn={ids:reviewHtml,tests:reviewHtml,jobs:jobHtml,messages:msgHtml,assistants:talentHtml,bugs:bugHtml}[tab];
     var html=r.items.map(fn).join("");
     if(!append)list.innerHTML=html||'<p class="meta">Nothing here.</p>';else list.insertAdjacentHTML("beforeend",html);
     offset+=r.items.length;
@@ -307,6 +315,19 @@ function appHtml(a){
 function msgHtml(m){
   return '<article class="item"><h3>'+person(m.from)+' → '+person(m.to)+flag(m.flagged)+'</h3><div class="meta">'+when(m.created_at)+'</div><p class="msg">'+E(m.message)+'</p></article>';
 }
+function bugHtml(f){
+  var from=f.account_email?E(f.account_email)+' (signed in)':(f.contact_email?E(f.contact_email):'Visitor, no email given');
+  if(f.contact_name)from=E(f.contact_name)+' · '+from;
+  if(f.contact_email&&f.account_email&&f.contact_email!==f.account_email)from+=' · reply to '+E(f.contact_email);
+  return '<article class="item" data-id="'+A(f.id)+'">'+
+    '<h3>'+(f.kind==="bug"?"Bug report":"Help request")+badge(f.status)+'</h3>'+
+    '<div class="meta">'+when(f.created_at)+' · From '+from+(f.page?' · Page: '+E(f.page):'')+(f.resolved_at?' · Done '+when(f.resolved_at):'')+'</div>'+
+    '<p class="msg">'+E(f.message)+'</p>'+
+    (f.user_agent?'<details><summary>Browser</summary><p class="meta">'+E(f.user_agent)+'</p></details>':'')+
+    '<div class="act">'+(f.status==="open"?'<button type="button" class="btn btn-sm btn-gold" data-fb="1">Mark done</button>':'<button type="button" class="btn btn-sm" data-fb="0">Open again</button>')+
+      (f.account_email||f.contact_email?'<a class="btn btn-sm" href="mailto:'+A(f.contact_email||f.account_email)+'?subject='+A(encodeURIComponent("Your AAO "+(f.kind==="bug"?"bug report":"message")))+'">Reply by email</a>':'')+'</div>'+
+  '</article>';
+}
 function talentHtml(t){
   return '<article class="item" data-id="'+A(t.id)+'">'+
     '<h3><a href="./#talent-'+A(t.id)+'">'+E(t.display_name)+'</a>'+badge(t.status)+(t.is_active?'':badge("closed","Inactive"))+'</h3>'+
@@ -325,7 +346,7 @@ function talentHtml(t){
 /* ---------- actions ---------- */
 function onClick(e){
   var go=e.target.closest("[data-go]");
-  if(go){state.tab=go.getAttribute("data-go");if(state.tab==="messages")state.flagged=true;if(state.tab==="jobs")state.jobStatus="open";if(state.tab==="ids"||state.tab==="tests")state.review="submitted";loadTab();return;}
+  if(go){state.tab=go.getAttribute("data-go");if(state.tab==="messages")state.flagged=true;if(state.tab==="jobs")state.jobStatus="open";if(state.tab==="ids"||state.tab==="tests")state.review="submitted";if(state.tab==="bugs")state.fbStatus="open";loadTab();return;}
   if(e.target.closest("[data-refresh]")){if($("#f-q"))state.q=$("#f-q").value.trim();render(false);loadStats();return;}
   if(e.target.closest("[data-more]")){render(true);return;}
   var row=e.target.closest("[data-id]");if(!row)return;
@@ -361,6 +382,14 @@ function onClick(e){
     if(!box.hidden){box.hidden=true;return;}
     box.hidden=false;box.innerHTML='<p class="meta">Loading…</p>';
     AAOApi.adminJobApplicants(id).then(function(r){box.innerHTML=r.items.length?r.items.map(appHtml).join(""):'<p class="meta">No applicants yet.</p>';}).catch(function(err){box.innerHTML="";note.textContent=errText(err);});
+    return;
+  }
+  var fb=e.target.closest("[data-fb]");
+  if(fb){
+    setBusy(row,true);
+    AAOApi.adminResolveFeedback(id,fb.getAttribute("data-fb")==="1").then(function(r){
+      note.textContent="Saved: "+(STATUS_LABEL[r.status]||r.status)+".";loadStats();return render(false);
+    }).catch(function(err){setBusy(row,false);note.textContent=errText(err);});
     return;
   }
   var jb=e.target.closest("[data-job]"),tl=e.target.closest("[data-talent]");

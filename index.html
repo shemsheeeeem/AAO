@@ -80,6 +80,20 @@ ul,ol{margin:0;padding:0;list-style:none}
 .brand img{height:38px;width:auto;aspect-ratio:1/1;background:#fff;padding:5px 9px;border-radius:8px;transition:height .3s var(--ease)}
 .scrolled .brand img{height:32px}
 .brand-name{font-family:var(--display);font-size:1.15rem;line-height:1.05;letter-spacing:.01em;color:#fff;transition:opacity .3s,max-width .3s}
+.beta-tag{display:none;align-self:center;flex:none;font-family:var(--body);font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--navy-950);background:var(--gold-400);border-radius:999px;padding:3px 8px;line-height:1}
+body.beta .beta-tag{display:inline-block}
+.bugbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);background:var(--navy-950);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 6px 6px 16px;font-size:.88rem;box-shadow:0 8px 28px rgba(2,15,32,.35)}
+.bugbar b{color:var(--gold-400);font-weight:700}
+.bugbar .bb-report{border:0;border-radius:999px;background:var(--gold-400);color:var(--navy-950);font:inherit;font-weight:700;padding:6px 14px;cursor:pointer}
+.bugbar .bb-close{border:0;background:transparent;color:rgba(255,255,255,.7);font-size:1.1rem;line-height:1;width:30px;height:30px;border-radius:50%;cursor:pointer}
+.bugbar .bb-close:hover,.bugbar .bb-close:focus-visible{color:#fff;background:rgba(255,255,255,.1)}
+.bugmod{position:fixed;inset:0;z-index:420;display:grid;place-items:center;padding:16px;background:rgba(2,15,32,.72)}
+.bugmod[hidden]{display:none}
+.bugmod .bbox{width:min(520px,100%);max-height:92vh;overflow:auto;background:var(--surface);color:var(--ink);border-radius:18px;box-shadow:var(--shadow);padding:22px 22px 20px;display:grid;gap:12px}
+.bugmod h3{margin:0;font-family:var(--body);font-weight:700;font-size:1.2rem}
+.bugmod p{margin:0;color:var(--muted)}
+.bugmod .bb-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:560px){.bugbar{font-size:.8rem;gap:6px;padding-left:12px}.bugbar .bb-text{display:none}}
 .brand-name small{display:block;font-family:var(--display);font-size:.78rem;letter-spacing:.34em;color:var(--gold-400);margin-top:3px}
 .nav{display:flex;align-items:center;gap:8px}
 .nav a{color:var(--on-navy-muted);text-decoration:none;font-weight:500;font-size:.95rem;padding:10px 16px;border-radius:8px;transition:color .2s,background .2s}
@@ -2654,6 +2668,7 @@ p{text-wrap:pretty}
     <a class="brand" href="#home" aria-label="Amazing Assistants Online, home">
       <img data-mark alt="" width="80" height="38">
       <span class="brand-name">Amazing Assistants<small>Online</small></span>
+      <span class="beta-tag" title="The site is new: thank you for your patience while we polish it">Beta</span>
     </a>
     <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="nav" aria-label="Open menu"></button>
     <nav class="nav" id="nav" aria-label="Main">
@@ -2739,6 +2754,7 @@ p{text-wrap:pretty}
             <li><a href="#login">Log in</a></li>
             <li><a href="#faq">FAQs</a></li>
             <li><a href="#help">Help and support</a></li>
+            <li hidden data-report-li><a href="#help" data-report-bug>Report a problem</a></li>
           </ul>
         </div>
       </div>
@@ -5762,11 +5778,27 @@ V.privacy = function(){
 V.help = function(){
   return pageHead({h1:"Help and support.",p:"A direct line to the AAO support team."})+
   '<section class="sec glow"><div class="wrap lead-grid"><div class="sec-head faq-side"><h2>Need a hand?</h2><p>Send us a message and our team will follow it through to a resolution. Many questions are already answered in our FAQs.</p><div class="btn-row" style="margin-top:26px"><a class="btn btn-navy" href="#faq">Read the FAQs</a></div></div>'+
-  '<div class="panel"><h3>Contact the support team</h3><form class="form" id="hf" novalidate style="width:100%"><label class="field">Your name<input type="text" id="hn" autocomplete="name" required></label><label class="field">Email<input type="email" id="he" autocomplete="email" required></label><label class="field">How can we help?<textarea id="hm" required></textarea></label><button class="btn btn-navy" type="submit">Send request</button><div class="notice" id="hnote" role="status"></div></form></div></div></section>';
+  '<div class="panel"><h3>Contact the support team</h3><form class="form" id="hf" novalidate style="width:100%"><label class="field">Your name<input type="text" id="hn" autocomplete="name" maxlength="80" required></label><label class="field">Email<input type="email" id="he" autocomplete="email" maxlength="320" required></label><label class="field">How can we help?<textarea id="hm" maxlength="2000" required></textarea></label><div id="hts"></div><button class="btn btn-navy" type="submit" id="hsend">Send request</button><div class="notice" id="hnote" role="status"></div></form></div></div></section>';
 };
 V.help.init = function(){
+  var u=getDemoUser();
+  if(u){if(!$("#hn").value)$("#hn").value=u.name||"";if(!$("#he").value)$("#he").value=u.email||"";}
+  var ts=API_ON?feedbackTurnstile($("#hts"),$("#hnote")):null;
   $("#hf").addEventListener("submit",function(e){e.preventDefault();var n=$("#hnote");
     if(!$("#hn").value.trim()||!/\S+@\S+\.\S+/.test($("#he").value)||!$("#hm").value.trim()){n.classList.add("show");n.innerHTML="<strong>Check the form.</strong>Enter your name, a valid email, and a message.";return;}
+    if(API_ON){ /* live: saved for the AAO team (Admin > Bug reports & help), decision 91 */
+      var b=$("#hsend");if(b.disabled)return;
+      n.classList.add("show");
+      if($("#hm").value.trim().length<5){n.innerHTML="<strong>Add a few words.</strong>Please tell us a little more.";return;}
+      var tok=ts.token();
+      if(ts.needed&&!tok){n.innerHTML="<strong>One quick check.</strong>Please complete the verification, then send your message.";return;}
+      b.disabled=true;n.innerHTML="<strong>Sending…</strong>";
+      AAOApi.feedback({kind:"help",name:$("#hn").value.trim(),email:$("#he").value.trim(),message:$("#hm").value.trim(),page:"help",turnstileToken:tok}).then(function(){
+        $("#hm").value="";b.disabled=false;ts.reset();
+        n.innerHTML="<strong>Thank you.</strong>Your message was sent. Our team will reply by email.";
+      }).catch(function(err){b.disabled=false;ts.reset();n.innerHTML="<strong>We could not send that.</strong>"+AAOApi.esc(err.message);});
+      return;
+    }
     sendForm("support",{name:$("#hn").value,email:$("#he").value,message:$("#hm").value},n,"<strong>Thank you.</strong>Our team will follow up with you shortly.","<strong>Our contact form is opening soon.</strong>Please check back shortly.");});
 };
 
@@ -7931,6 +7963,78 @@ function attachReport(h){
     }).catch(function(err){sending=false;resetTs();note.innerHTML="<strong>We could not send that.</strong>"+AAOApi.esc(err.message);});
   });
 }
+/* Beta: "Found a bug? Report" bar and form (decision 91). Live mode only. Reports are saved for the AAO team (Admin > Bug reports);
+   nothing is emailed. The bar can be closed; it stays closed on this device. */
+var BUGBAR_KEY="aao_bugbar_closed";
+function bugPage(){return String(currentRoute()).split(/[?&=]/)[0].slice(0,120);}
+function initReportLink(){
+  var li=document.querySelector("[data-report-li]");
+  if(!API_ON||!li||li.getAttribute("data-ready"))return;
+  li.hidden=false;li.setAttribute("data-ready","1");
+  li.querySelector("a").addEventListener("click",function(e){e.preventDefault();openBugReport();});
+}
+function initBugBar(){
+  initReportLink();
+  if(!API_ON||!AAOApi.betaMode()||document.getElementById("bugbar"))return;
+  var closed=false;try{closed=localStorage.getItem(BUGBAR_KEY)==="1";}catch(e){}
+  if(closed)return;
+  var bar=document.createElement("div");
+  bar.className="bugbar";bar.id="bugbar";bar.setAttribute("role","region");bar.setAttribute("aria-label","Beta feedback");
+  bar.innerHTML='<span aria-hidden="true">🐞</span><span><b>Beta</b><span class="bb-text"> · Found a bug?</span></span>'+
+    '<button type="button" class="bb-report">Report</button><button type="button" class="bb-close" aria-label="Hide this bar">✕</button>';
+  document.body.appendChild(bar);
+  bar.querySelector(".bb-report").addEventListener("click",openBugReport);
+  bar.querySelector(".bb-close").addEventListener("click",function(){bar.remove();try{localStorage.setItem(BUGBAR_KEY,"1");}catch(e){}});
+}
+function openBugReport(){
+  var old=document.getElementById("bugmod");if(old)old.parentNode.removeChild(old);
+  var u=getDemoUser(),E=AAOApi.esc;
+  var md=document.createElement("div");
+  md.className="bugmod";md.id="bugmod";md.setAttribute("role","dialog");md.setAttribute("aria-modal","true");md.setAttribute("aria-labelledby","bug-h");
+  md.innerHTML='<div class="bbox"><h3 id="bug-h">Report a bug</h3>'+
+    '<p>Tell us what went wrong and what you were trying to do. Our team reads every report.</p>'+
+    '<form class="form" id="bug-form" novalidate style="width:100%">'+
+      '<label class="field">What happened?<textarea id="bug-msg" maxlength="2000" required placeholder="For example: I pressed Save on my profile and nothing happened."></textarea></label>'+
+      (u?'<p class="muted" style="font-size:.9rem">We will reply to '+E(u.email||"your account email")+' if we need more details.</p>'
+        :'<label class="field">Your email (optional, so we can follow up)<input type="email" id="bug-email" autocomplete="email" maxlength="320"></label>')+
+      '<div id="bug-ts"></div>'+
+      '<div class="bb-actions"><button class="btn btn-navy" type="submit" id="bug-send">Send report</button><button class="btn btn-line" type="button" id="bug-cancel">Cancel</button></div>'+
+      '<div class="notice" id="bug-note" role="status"></div>'+
+    '</form></div>';
+  document.body.appendChild(md);
+  var form=md.querySelector("#bug-form"),note=md.querySelector("#bug-note"),send=md.querySelector("#bug-send"),page=bugPage();
+  var ts=feedbackTurnstile(md.querySelector("#bug-ts"),note);
+  function close(){document.removeEventListener("keydown",onKey);if(md.parentNode)md.parentNode.removeChild(md);}
+  function onKey(e){if(e.key==="Escape")close();}
+  document.addEventListener("keydown",onKey);
+  md.addEventListener("click",function(e){if(e.target===md)close();});
+  md.querySelector("#bug-cancel").addEventListener("click",close);
+  md.querySelector("#bug-msg").focus();
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(send.disabled)return;
+    var msg=md.querySelector("#bug-msg").value.trim(),em=md.querySelector("#bug-email"),email=em?em.value.trim():"";
+    note.classList.add("show");
+    if(msg.length<5){note.innerHTML="<strong>Add a few words.</strong>Please tell us what went wrong.";return;}
+    if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){note.innerHTML="<strong>Check your email.</strong>Please enter a valid email, or leave it empty.";return;}
+    var token=ts.token();
+    if(ts.needed&&!token){note.innerHTML="<strong>One quick check.</strong>Please complete the verification, then send your report.";return;}
+    send.disabled=true;note.innerHTML="<strong>Sending…</strong>";
+    AAOApi.feedback({kind:"bug",message:msg,email:email,page:page,turnstileToken:token}).then(function(){
+      form.innerHTML='<div class="notice show" role="status"><strong>Thank you!</strong>Your report was sent to the AAO team.</div><div class="bb-actions"><button class="btn btn-navy" type="button" id="bug-done">Close</button></div>';
+      var d=md.querySelector("#bug-done");d.addEventListener("click",close);d.focus();
+    }).catch(function(err){send.disabled=false;ts.reset();note.innerHTML="<strong>We could not send that.</strong>"+AAOApi.esc(err.message);});
+  });
+}
+/* Cloudflare Turnstile for the feedback forms (only when a site key is configured, like the Report box). */
+function feedbackTurnstile(slot,note){
+  var siteKey=AAOApi.turnstileSiteKey(),id=null,tok="";
+  if(siteKey&&slot)loadTurnstile().then(function(t){
+    if(id!==null||!document.body.contains(slot))return;
+    id=t.render(slot,{sitekey:siteKey,action:"feedback",callback:function(v){tok=v;},"expired-callback":function(){tok="";},"error-callback":function(){tok="";}});
+  }).catch(function(err){note.classList.add("show");note.innerHTML="<strong>We could not load the verification.</strong>"+AAOApi.esc(err.message);});
+  return {needed:!!siteKey,token:function(){return tok;},reset:function(){tok="";if(id!==null&&window.turnstile){try{window.turnstile.reset(id);}catch(e){}}}};
+}
 function currentRoute(){return (current!==null?current:(location.hash||"").replace(/^#/,""))||"home";}
 function render(){
   var h=currentRoute();
@@ -8018,6 +8122,7 @@ if(API_ON){
   var appBox=$("#app");
   if(appBox&&!appBox.firstChild)appBox.innerHTML='<div class="boot-load" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Loading…</span></div>';
   document.body.classList.add("booting");
+  if(AAOApi.betaMode())document.body.classList.add("beta"); /* Beta tag (aao-config.js betaMode) */
   var bootShown=false;
   var bootTimer=setTimeout(function(){bootShown=true;render();},4000);
   AAOApi.ready().then(function(){
@@ -8031,7 +8136,7 @@ if(API_ON){
       AAOApi.currentUser().then(function(u){if(u){setDemoUser(u);return AAOApi.refreshMine(u);}clearDemoUser();}).catch(function(){clearDemoUser();}),
       AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){console.warn("AAO: could not load listings",e);})
     ]);
-  }).then(function(){clearTimeout(bootTimer);render();});
+  }).then(function(){clearTimeout(bootTimer);render();initBugBar();});
 }else{
   render();
 }
