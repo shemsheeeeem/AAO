@@ -7542,12 +7542,6 @@ V.postJob = function(){
         '<label class="field">Availability needed<select id="pj-avail"><option>Part-time</option><option>Full-time</option><option>Project-based</option></select></label>'+
       '</div>'+
       '<label class="field">Skills (comma separated)<input type="text" id="pj-skills" placeholder="Calendar, email, Notion"></label>'+
-      /* Pay (optional): without it the job says "Pay to be discussed". Assistants look at pay first. */
-      '<div class="two">'+
-        '<label class="field">Pay in US$ (optional)<input type="number" id="pj-pay" min="0" max="999999" step="0.01" inputmode="decimal" placeholder="For example 6"></label>'+
-        '<label class="field">Paid per<select id="pj-unit"><option value="hourly">Hour</option><option value="monthly">Month</option><option value="fixed">Whole project</option></select></label>'+
-      '</div>'+
-      '<p class="app-note" style="margin-top:-6px">Leave pay empty to show “Pay to be discussed”.</p>'+
       '<div class="app-actions"><button class="btn btn-gold" type="submit">Save job draft</button><a class="btn btn-line" href="#dashboard">Cancel</a></div>'+
       (API_ON?'':'<p class="app-note">Frontend only. Replace the submit handler with your backend endpoint later.</p>')+
       '<div class="notice" id="pj-note" role="status"></div>'+
@@ -7581,11 +7575,9 @@ V.postJob.init = function(){
       if(pjSending||pjPosted)return;
       /* Live mode: publish through the backend (the job goes live immediately and stays open until the client closes it). */
       if(body.length>8000){note.innerHTML="<strong>That description is too long.</strong>Please keep it under 8,000 characters.";return;}
-      var payTxt=($("#pj-pay").value||"").trim(),pay=payTxt?Number(payTxt):0;
-      if(payTxt&&(!isFinite(pay)||pay<0||pay>999999)){note.innerHTML="<strong>Check the pay.</strong>Enter an amount in US dollars, or leave it empty.";return;}
       note.innerHTML="<strong>Posting your job…</strong>";
       pjSending=true;if(pjBtn)pjBtn.disabled=true;
-      var liveRow={title:title,body:body,category:$("#pj-cat").value,availability:$("#pj-avail").value,skills:$("#pj-skills").value,amount:pay,budgetType:$("#pj-unit").value};
+      var liveRow={title:title,body:body,category:$("#pj-cat").value,availability:$("#pj-avail").value,skills:$("#pj-skills").value};
       AAOApi.postJob(u,liveRow).then(function(job){
         pjSending=false;pjPosted=true;
         return reloadCatalog().then(function(){if(!JOBS.some(function(x){return x.id===job.id;}))JOBS.unshift(AAOApi.jobFromOwn(job));note.innerHTML="<strong>Your job is live.</strong>It stays open until you close it, for example once you hire someone. <a href='#job-"+AAOApi.esc(job.id)+"'>View the posting</a> or <a href='#dashboard'>go back to your desk</a>.";});
