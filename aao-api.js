@@ -552,6 +552,16 @@
     var r = await call("GET", "/me/inquiries?limit=50", undefined, { auth: true });
     return r.data || [];
   }
+  /* An assistant answers a client's message (they can only answer a client who wrote first). */
+  async function sendReply(inquiryId, message) {
+    try {
+      var r = await call("POST", "/me/inquiries/" + encodeURIComponent(inquiryId) + "/replies", { message: message }, { auth: true });
+      return r.data;
+    } catch (e) {
+      if (e.status === 429) throw ApiError(429, "RATE_LIMITED", "You have sent many messages. Please try again later.");
+      throw e;
+    }
+  }
   async function sendInquiry(u, talentId, message) {
     await ensureEmployerProfile(u);
     try {
@@ -907,6 +917,7 @@
     sentInquiries: sentInquiries,
     receivedInquiries: receivedInquiries,
     sendInquiry: sendInquiry,
+    sendReply: sendReply,
     refreshMine: refreshMine,
     myTalentForUi: myTalentForUi, profileState: profileState, myProfileId: myProfileId,
     saveTalentProfile: saveTalentProfile,

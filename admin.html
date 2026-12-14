@@ -313,7 +313,8 @@ function appHtml(a){
     '<p class="msg">'+E(a.letter)+'</p></div>';
 }
 function msgHtml(m){
-  return '<article class="item"><h3>'+person(m.from)+' → '+person(m.to)+flag(m.flagged)+'</h3><div class="meta">'+when(m.created_at)+'</div><p class="msg">'+E(m.message)+'</p></article>';
+  return '<article class="item"><h3>'+person(m.from)+' → '+person(m.to)+flag(m.flagged)+'</h3><div class="meta">'+when(m.created_at)+'</div><p class="msg">'+E(m.message)+'</p>'+
+    (m.replies||[]).map(function(r){return '<div class="app"><div>'+person(m.to)+flag(r.flagged)+'</div><div class="meta">'+when(r.created_at)+'</div><p class="msg">'+E(r.message)+'</p></div>';}).join("")+'</article>';
 }
 function bugHtml(f){
   var from=f.account_email?E(f.account_email)+' (signed in)':(f.contact_email?E(f.contact_email):'Visitor, no email given');
