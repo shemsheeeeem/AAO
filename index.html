@@ -209,9 +209,6 @@ body.has-bugbar{padding-bottom:72px}
 .hero::after{display:none}
 .hero>.wrap{position:relative;z-index:2}
 .hero-center{display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(72px,10vw,140px) 0 clamp(64px,9vw,120px);max-width:min(1100px,100%)}
-@media (prefers-reduced-motion:reduce){
-  .hero-video{display:none}
-}
 .hero h1,.hero h1.hero-h1{font-size:clamp(2rem,5.4vw,4.2rem);color:#fff;line-height:1.08;letter-spacing:-.02em;margin:0;max-width:100%}
 .ln{display:block;white-space:normal;overflow:visible;padding:0;margin:0}
 .ln-one,.ln-one>i{white-space:nowrap}
@@ -4429,7 +4426,7 @@ V.home = function(){
   var featured=["joy","marco","hannah"].map(function(id){return TALENT.filter(function(x){return x.id===id;})[0];}).filter(Boolean);
   return ''+
   '<section class="hero" id="hero">'+
-    '<video class="hero-video" id="heroVideo" muted loop playsinline webkit-playsinline preload="none" aria-hidden="true">'+
+    '<video class="hero-video" id="heroVideo" poster="assets/hero-still.webp" muted loop playsinline webkit-playsinline preload="none" aria-hidden="true">'+
       '<source data-src="https://files.leadconnectorhq.com/file/6af6a70213bae199e932d45a/untitled-design.mp4" type="video/mp4">'+
     '</video>'+
     '<div class="hero-overlay" aria-hidden="true"></div>'+
@@ -4874,6 +4871,11 @@ function slowConnection(){
   var c=navigator.connection;
   return !!(c&&(c.saveData||/(^|-)(2g|3g)$/.test(c.effectiveType||"")));
 }
+/* The top of the home page skips its video only on data saver or a 2G connection: browsers call many ordinary connections "3g". */
+function verySlowConnection(){
+  var c=navigator.connection;
+  return !!(c&&(c.saveData||/2g$/.test(c.effectiveType||"")));
+}
 function startVideo(video){
   var src=video.querySelector("source[data-src]");
   if(!src)return;
@@ -4884,11 +4886,8 @@ function startVideo(video){
 function initHeroVideo(){
   var hero=$("#hero"),video=hero&&hero.querySelector(".hero-video");
   if(!hero||!video)return;
-  /* Reduced motion, data saver or a slow connection: no background video (the dark hero background shows instead). */
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches||slowConnection()){
-    video.remove();
-    return;
-  }
+  /* Reduced motion, data saver or a very slow connection: the video never loads; its still picture (the poster) stays. */
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches||verySlowConnection())return;
   video.preload="auto";
   startVideo(video);
   video.muted=true;
