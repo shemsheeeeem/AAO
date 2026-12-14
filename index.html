@@ -93,6 +93,8 @@ ul,ol{margin:0;padding:0;list-style:none}
 .brand-name{font-family:var(--display);font-size:1.15rem;line-height:1.05;letter-spacing:.01em;color:#fff;transition:opacity .3s,max-width .3s}
 .beta-tag{display:none;align-self:center;flex:none;font-family:var(--body);font-size:.62rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--navy-950);background:var(--gold-400);border-radius:999px;padding:3px 8px;line-height:1}
 body.beta .beta-tag{display:inline-block}
+footer [data-report-li]{white-space:nowrap} /* the Beta tag stays beside "Report a problem" */
+footer .beta-tag{margin-left:2px;vertical-align:middle}
 .bugbar{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:150;display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);background:var(--navy-950);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 6px 6px 16px;font-size:.88rem;box-shadow:0 8px 28px rgba(2,15,32,.35)}
 .bugbar b{color:var(--gold-400);font-weight:700}
 /* While the Beta bar shows, leave room under the page so the last things on it (the Messages "Send" button, the footer links) can scroll above the bar. */
@@ -2681,7 +2683,6 @@ p{text-wrap:pretty}
     <a class="brand" href="#home" aria-label="Amazing Assistants Online, home">
       <img data-mark alt="" width="80" height="38">
       <span class="brand-name">Amazing Assistants<small>Online</small></span>
-      <span class="beta-tag" title="The site is new: thank you for your patience while we polish it">Beta</span>
     </a>
     <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="nav" aria-label="Open menu"></button>
     <nav class="nav" id="nav" aria-label="Main">
@@ -2743,6 +2744,7 @@ p{text-wrap:pretty}
             <li><a href="#why-filipino">Why Filipino VAs</a></li>
             <li><a href="#pricing">Pricing</a></li>
             <li><a href="#about">About</a></li>
+            <li hidden data-report-li><a href="#help" data-report-bug>Report a problem</a> <span class="beta-tag" title="The site is new: thank you for your patience while we polish it">Beta</span></li>
           </ul>
         </div>
         <div>
@@ -2767,7 +2769,6 @@ p{text-wrap:pretty}
             <li><a href="#login">Log in</a></li>
             <li><a href="#faq">FAQs</a></li>
             <li><a href="#help">Help and support</a></li>
-            <li hidden data-report-li><a href="#help" data-report-bug>Report a problem</a></li>
           </ul>
         </div>
       </div>
