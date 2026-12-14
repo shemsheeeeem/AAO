@@ -5520,8 +5520,25 @@ function profileMeetPanel(t){
   if(u&&u.role==="va"){
     return '<div class="panel navy"><h3>Browsing as a VA</h3><p style="margin-bottom:18px">You’re on the VA desk. Open roles are on the jobs board.</p><div class="stack"><a class="btn btn-gold btn-block" href="#dashboard">Open VA desk</a><a class="btn btn-line-dark btn-block" href="#jobs">Browse openings</a></div></div>';
   }
-  return '<div class="panel navy"><h3>Ready to meet '+first+'?</h3><p style="margin-bottom:18px">Create an account to message this assistant, then decide if they’re the right fit.</p><div class="stack"><a class="btn btn-gold btn-block" href="#join">Create an account</a><a class="btn btn-line-dark btn-block" href="#login">Log in</a></div></div>';
+  return "";
 }
+/* Visitors sign up or log in before they can open an assistant's profile (Dec 2026). The profile they clicked is remembered for this tab,
+   so logging in takes them straight to it. */
+var AFTER_LOGIN_KEY="aao_after_login";
+function rememberAfterLogin(route){try{if(route)sessionStorage.setItem(AFTER_LOGIN_KEY,route);else sessionStorage.removeItem(AFTER_LOGIN_KEY);}catch(e){}}
+function takeAfterLogin(){
+  var r="";
+  try{r=sessionStorage.getItem(AFTER_LOGIN_KEY)||"";}catch(e){}
+  rememberAfterLogin("");
+  return /^talent-[\w-]+$/.test(r)?r:"dashboard";
+}
+function profileGate(){
+  return authShell(
+    '<div><h1>Sign up or log in</h1><p class="login-sub">Create an account or log in to view this assistant’s profile.</p></div>'+
+    '<div class="stack" style="width:100%"><a class="btn btn-navy btn-block" href="#join">Create an account</a><a class="btn btn-line btn-block" href="#login">Log in</a></div>'+
+    '<p class="note" style="margin-top:14px"><a href="#talent">Back to all assistants</a></p>',"Sign in to your account");
+}
+profileGate.init=function(){initLoginLogoKey();};
 V.profile = function(id){
   var t=TALENT.filter(function(x){return x.id===id;})[0];
   if(!t)return V.notfound();
@@ -6207,7 +6224,7 @@ V.login.init = function(){
         if(u.role!==want){AAOApi.signOut();setNote(note,"<strong>Role mismatch.</strong>That account is a "+u.label.toLowerCase()+". Switch the role toggle and try again.",true);return;}
         AAOApi.rememberRole(u.role);
         setDemoUser(u);
-        return AAOApi.refreshMine(u).then(function(){go("dashboard");});
+        return AAOApi.refreshMine(u).then(function(){go(takeAfterLogin());});
       }).catch(function(err){
         setNote(note,"<strong>Could not log in.</strong>"+AAOApi.esc(err.message),true);
         if(!/confirm your email/i.test(String(err.message||"")))return;
@@ -6231,7 +6248,7 @@ V.login.init = function(){
     if(match.role!==want){setNote(note,"<strong>Role mismatch.</strong>That account is a "+match.label.toLowerCase()+". Switch the role toggle, or use Fill "+(match.role==="va"?"VA":"client")+".",true);return;}
     setDemoUser({email:match.email,role:match.role,name:match.name,label:match.label});
     if(window.AAOMessaging&&AAOMessaging.syncAuthWithDemo)AAOMessaging.syncAuthWithDemo({email:match.email,role:match.role,name:match.name});
-    go("dashboard");
+    go(takeAfterLogin());
   });
   initLoginLogoKey();
 };
@@ -8135,7 +8152,12 @@ function render(){
   if(needsAuth&&!getDemoUser()){h="login";key="login";}
   /* Already signed in: the sign-up page is not for you. A client who pressed Post a job goes straight to the form; everyone else to their desk. */
   if(h==="join"&&getDemoUser()){var ju=getDemoUser(),ji="";try{ji=sessionStorage.getItem("aao_jintent")||"";sessionStorage.removeItem("aao_jintent");}catch(e){}h=(ju.role!=="va"&&ji==="post")?"post-job":"dashboard";key=h;current=h;try{history.replaceState(null,"","#"+h);}catch(e){}}
-  if(h.indexOf("talent-")===0){view=V.profile;arg=h.slice(7);var t=TALENT.filter(function(x){return x.id===arg;})[0];title=(t?t.name:"Profile")+" | AAO";key="talent";
+  /* Going anywhere else forgets the profile a visitor wanted to open. */
+  var gated=h.indexOf("talent-")===0&&!getDemoUser();
+  if(gated)rememberAfterLogin(h);
+  else if(!/^(login|join|forgot-password|reset-password|email-confirmed|email-link-failed|terms|privacy)$/.test(h))rememberAfterLogin("");
+  if(gated){view=profileGate;title=TITLES.login;key="talent";h="login";}
+  else if(h.indexOf("talent-")===0){view=V.profile;arg=h.slice(7);var t=TALENT.filter(function(x){return x.id===arg;})[0];title=(t?t.name:"Profile")+" | AAO";key="talent";
     /* Live mode: the list only carries a summary; fetch the full profile once, then redraw if the visitor is still on this page. */
     if(API_ON&&t&&!t._full){t._full=true;AAOApi.loadTalent(arg).then(function(full){var i=TALENT.indexOf(t);if(i>=0)TALENT[i]=full;if(currentRoute()==="talent-"+arg)render();}).catch(function(e){console.warn("AAO: could not load profile",e);});}}
   else if(h.indexOf("job-")===0){view=V.job;arg=h.slice(4);var jj=findJob(arg);title=(jj?jj.title:"Job")+" | AAO";key="jobs";
