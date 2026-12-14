@@ -452,6 +452,15 @@
   /* The own talent profile in the shape the VA profile screen uses (text is HTML-escaped; the screen decodes it for form fields). */
   /* "When can you start?" (decision 82): API value -> label. */
   var START_LABEL = { immediately: "Immediately", within_week: "Within a week", in_two_weeks: "In 2 weeks", in_a_month: "In a month" };
+  /* The id of the signed-in person's own talent or employer profile, or null. */
+  function myProfileId() {
+    return (mine && mine.data && mine.data.id) || null;
+  }
+  /* "unknown" until the own profile has been loaded, then "none" (not created yet) or "has". */
+  function profileState() {
+    if (!mine) return "unknown";
+    return mine.data ? "has" : "none";
+  }
   function myTalentForUi() {
     if (!mine || mine.kind !== "talent" || !mine.data) return null;
     var d = mine.data;
@@ -899,7 +908,7 @@
     receivedInquiries: receivedInquiries,
     sendInquiry: sendInquiry,
     refreshMine: refreshMine,
-    myTalentForUi: myTalentForUi,
+    myTalentForUi: myTalentForUi, profileState: profileState, myProfileId: myProfileId,
     saveTalentProfile: saveTalentProfile,
     postJob: postJob,
     enabled: enabled,
