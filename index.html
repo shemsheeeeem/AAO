@@ -7730,7 +7730,7 @@ V.messages = function(slug){
       '</section>'+
     '</div><p class="app-note" style="margin-top:14px">Stored in localStorage for now. Swap send/load to your backend when ready.</p></div></section>';
 };
-/* Live mode: the Messages screen shows real inquiries. The backend saves them but does not email them yet, so there are no replies in the thread. */
+/* Live mode: the Messages screen shows real conversations: a client writes to an assistant, and the assistant can answer. Nothing is emailed yet. */
 V.messagesLive = function(){
   var u=getDemoUser();
   if(!u)return V.login();
@@ -7746,11 +7746,47 @@ V.messagesLive.init = function(){
   var slug=hash.indexOf("messages-")===0?hash.slice(9):"";
   function when(s){try{return new Date(s).toLocaleString([],{dateStyle:"medium",timeStyle:"short"});}catch(e){return "";}}
   function fail(err){box.innerHTML='<h1>Messages</h1><div class="notice show" role="status"><strong>We could not load your messages.</strong>'+E(err&&err.message||"Please try again.")+'</div>';}
+  /* One conversation, oldest first: the client's messages and the assistant's replies to each. mine = which side is looking. */
+  function bubbles(inquiries,mine){
+    var all=[];
+    inquiries.forEach(function(i){
+      all.push({side:"client",text:i.message,at:i.created_at});
+      (i.replies||[]).forEach(function(r){all.push({side:"va",text:r.message,at:r.created_at});});
+    });
+    all.sort(function(a,b){return new Date(a.at)-new Date(b.at);});
+    return all.map(function(m){return '<div class="app-bubble '+(m.side===mine?"me":"them")+'">'+E(m.text).replace(/\n/g,"<br>")+'<br><small>'+E(when(m.at))+'</small></div>';}).join("");
+  }
   if(u.role==="va"){
     AAOApi.receivedInquiries().then(function(list){
-      box.innerHTML='<h1>Inquiries</h1><p class="lede">Clients who contacted you through your profile.</p>'+
-        (list.length?list.map(function(i){return '<div class="app-bubble them" style="max-width:none;margin:10px 0"><strong>'+E(i.company_name)+'</strong><br>'+E(i.message).replace(/\n/g,"<br>")+'<br><small>'+E(when(i.created_at))+'</small></div>';}).join("")
-          :'<p class="muted">No inquiries yet. Complete your profile so clients can find you.</p>');
+      if(!document.body.contains(box))return;
+      var head='<h1>Inquiries</h1><p class="lede">Clients who contacted you through your profile.</p>';
+      if(!list.length){box.innerHTML=head+'<p class="muted">No inquiries yet. Complete your profile so clients can find you.</p>';return;}
+      var threads={},ids=[];
+      list.forEach(function(i){ /* newest first, so a conversation sits where its newest client message is */
+        var id=i.thread_id||i.id;
+        if(!threads[id]){threads[id]={id:id,name:E(i.company_name),last:i,msgs:[]};ids.push(id);}
+        threads[id].msgs.push(i);
+      });
+      var cur=threads[slug]||threads[ids[0]];
+      box.innerHTML=head+
+        '<div class="app-split"><aside class="app-side">'+ids.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+threads[id].name+'</strong><span>'+E(when(threads[id].last.created_at))+'</span></a>';}).join("")+'</aside>'+
+        '<section class="app-thread"><div class="app-thread-head"><div><h2>'+cur.name+'</h2></div></div>'+
+        '<div class="app-stream" id="msg-stream">'+bubbles(cur.msgs,"va")+'</div>'+
+        '<form class="app-compose" id="msg-form"><textarea id="msg-input" aria-label="Write a message" placeholder="Write a message…" required minlength="2" maxlength="2000"></textarea><button type="submit">Send</button></form>'+
+        '<div class="notice" id="msg-note" role="status"></div></section></div>';
+      var stream=box.querySelector("#msg-stream");stream.scrollTop=stream.scrollHeight;
+      var form=box.querySelector("#msg-form"),input=box.querySelector("#msg-input"),note=box.querySelector("#msg-note"),busy=false;
+      form.addEventListener("submit",function(e){
+        e.preventDefault();
+        if(busy)return;
+        var text=(input.value||"").trim();
+        if(text.length<2)return;
+        if(contactInfoIssue(text)){setNote(note,"<strong>We could not send that.</strong>"+CONTACT_INFO_MSG,true);return;}
+        busy=true;setNote(note,"<strong>Sending…</strong>",false);
+        AAOApi.sendReply(cur.last.id,text).then(function(){go("messages-"+cur.id);}).catch(function(err){
+          busy=false;setNote(note,"<strong>We could not send that.</strong>"+E(err.message),true);
+        });
+      });
     }).catch(fail);
     return;
   }
@@ -7768,7 +7804,7 @@ V.messagesLive.init = function(){
     box.innerHTML='<h1>Messages</h1>'+
       '<div class="app-split"><aside class="app-side">'+order.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+groups[id].name+'</strong><span>'+groups[id].msgs.length+' sent</span></a>';}).join("")+'</aside>'+
       '<section class="app-thread"><div class="app-thread-head"><div><h2>'+cur.name+'</h2><p>Your message is saved to their inbox.</p></div></div>'+
-      '<div class="app-stream" id="msg-stream">'+(cur.msgs.length?cur.msgs.map(function(m){return '<div class="app-bubble me">'+E(m.message).replace(/\n/g,"<br>")+'<br><small>'+E(when(m.created_at))+'</small></div>';}).join(""):'<p class="muted">Introduce yourself and what you need help with.</p>')+'</div>'+
+      '<div class="app-stream" id="msg-stream">'+(cur.msgs.length?bubbles(cur.msgs,"client"):'<p class="muted">Introduce yourself and what you need help with.</p>')+'</div>'+
       '<form class="app-compose" id="msg-form"><textarea id="msg-input" placeholder="Write a message (at least 10 characters)…" required minlength="10" maxlength="2000"></textarea><button type="submit">Send</button></form>'+
       '<div class="notice" id="msg-note" role="status"></div></section></div>'+
       '<p class="app-note" style="margin-top:14px">Messages are saved for the assistant to read when they sign in. Email notifications are not switched on yet.</p>';
