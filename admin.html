@@ -48,7 +48,11 @@ h1{font:400 clamp(1.7rem,3vw,2.2rem) var(--display);margin:0 0 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,3vw,28px)}
 .state{max-width:560px;margin:40px auto;text-align:center}
 .state p{color:var(--muted)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,40vw),1fr));gap:12px;margin:0 0 22px}
+.stats{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;margin:0 0 22px}
+/* Seven cards: one row on wide screens, 4 + 3 on tablets, two per row on phones (the last one full width). */
+@media (min-width:1001px){.stat .s-name{line-height:1.3;min-height:2.6em}}
+@media (max-width:1000px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats .stat:last-child{grid-column:1/-1}}
 .stat{display:flex;flex-direction:column;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;color:var(--ink);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
 .stat:hover{border-color:var(--gold)}
 .stat[aria-current="true"]{border-color:var(--gold);background:var(--card-2);box-shadow:inset 0 -3px 0 var(--gold)}
