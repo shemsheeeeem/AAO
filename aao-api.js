@@ -868,6 +868,10 @@
   function adminJobs(o) { o = o || {}; return adminGet("/admin/jobs" + qs({ status: o.status, limit: 20, offset: o.offset || 0 })); }
   function adminJobApplicants(jobId) { return adminGet("/admin/jobs/" + encodeURIComponent(jobId) + "/applications"); }
   function adminReports(o) { o = o || {}; return adminGet("/admin/reports" + qs({ status: o.status, limit: 20, offset: o.offset || 0 })); }
+  async function adminResolveReport(id, status, note) {
+    var r = await call("POST", "/admin/reports/" + encodeURIComponent(id) + "/status", { status: status, note: note || undefined }, { auth: true });
+    return r.data;
+  }
   function adminMessages(o) { o = o || {}; return adminGet("/admin/messages" + qs({ flagged: o.flagged ? "true" : "", limit: 20, offset: o.offset || 0 })); }
   function adminTalentList(o) { o = o || {}; return adminGet("/admin/talent" + qs({ status: o.status, q: o.q, limit: o.limit || 20, offset: o.offset || 0 })); }
   async function adminSetJobStatus(jobId, status, reason) {
@@ -917,7 +921,7 @@
     identityStatus: identityStatus,
     adminIdentityList: adminIdentityList, adminIdentityLink: adminIdentityLink, adminIdentityReview: adminIdentityReview,
     adminAssessmentList: adminAssessmentList, adminAssessmentLink: adminAssessmentLink, adminAssessmentReview: adminAssessmentReview,
-    adminJobs: adminJobs, adminJobApplicants: adminJobApplicants, adminMessages: adminMessages, adminReports: adminReports, adminTalentList: adminTalentList,
+    adminJobs: adminJobs, adminJobApplicants: adminJobApplicants, adminMessages: adminMessages, adminReports: adminReports, adminResolveReport: adminResolveReport, adminTalentList: adminTalentList,
     adminSetJobStatus: adminSetJobStatus, adminSetTalentStatus: adminSetTalentStatus,
     uploadIdentity: uploadIdentity, myPhotoUrl: myPhotoUrl,
     assessmentStatus: assessmentStatus, saveAssessment: saveAssessment, uploadAssessmentPdf: uploadAssessmentPdf,

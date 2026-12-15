@@ -178,7 +178,7 @@ function shell(){
   loadTab();
 }
 function stat(tab,name,sub){return '<button type="button" class="stat" data-go="'+tab+'"><span class="s-name">'+E(name)+'</span><b data-stat="'+tab+'">…</b><span class="s-sub">'+E(sub)+'</span></button>';}
-var SUB={reports:"Reports from “Report this profile” and “Report this job”. To act on one, hide the job in Jobs or the profile in Assistants.",bugs:"Bug reports from the Beta bar and messages from the Help & Support form. Mark each one done when it is handled.",ids:"Approve or reject ID photos. Files open in a new tab for 60 seconds.",tests:"Verify or reject test results. Files open in a new tab for 60 seconds.",jobs:"Who posted each job and who applied.",messages:"Client messages to assistants, with both emails.",assistants:"Every profile, hidden ones too, with details clients never see."};
+var SUB={reports:"Reports from “Report this profile” and “Report this job”. To act on one, hide the job in Jobs or the profile in Assistants, then mark the report “Action taken”.",bugs:"Bug reports from the Beta bar and messages from the Help & Support form. Mark each one done when it is handled.",ids:"Approve or reject ID photos. Files open in a new tab for 60 seconds.",tests:"Verify or reject test results. Files open in a new tab for 60 seconds.",jobs:"Who posted each job and who applied.",messages:"Client messages to assistants, with both emails.",assistants:"Every profile, hidden ones too, with details clients never see."};
 function count(r){var n=r.items?r.items.length:r.length;return n+((r.meta&&r.meta.has_more)?"+":"");}
 function loadStats(){
   var set=function(k,v){var el=$('[data-stat="'+k+'"]');if(el)el.textContent=v;};
@@ -333,11 +333,16 @@ function reportHtml(r){
   var t=r.target||{},isJob=t.type==="job_post",kind=isJob?"Job":"Assistant profile",what;
   if(!t.available)what=E(kind)+' (deleted)';
   else what=E(kind)+': <a href="./#'+(isJob?"job-":"talent-")+A(t.id)+'">'+E(t.title||"")+'</a>'+(isJob&&t.company_name?' · '+E(t.company_name):'')+(t.status?' '+badge(t.status):'');
-  return '<article class="item">'+
+  return '<article class="item" data-id="'+A(r.id)+'">'+
     '<h3>'+E(REASON[r.reason]||r.reason)+badge(r.status)+'</h3>'+
     '<div class="meta">'+what+'</div>'+
     '<div class="meta">'+when(r.created_at)+' · '+(r.reported_by_signed_in_user?"From a signed-in user":"From a visitor")+'</div>'+
     (r.details?'<p class="msg">'+E(r.details)+'</p>':'')+
+    (r.status==="open"
+      ?'<div class="act"><input type="text" maxlength="500" placeholder="Note for the admin log (optional)" aria-label="Note for the admin log" data-text>'+
+        '<button type="button" class="btn btn-sm" data-rp="dismissed">Dismiss</button>'+
+        '<button type="button" class="btn btn-sm btn-gold" data-rp="actioned">Action taken</button></div>'
+      :(r.resolved_at?'<div class="meta">Closed '+when(r.resolved_at)+'</div>':''))+
   '</article>';
 }
 function bugHtml(f){
@@ -407,6 +412,16 @@ function onClick(e){
     if(!box.hidden){box.hidden=true;return;}
     box.hidden=false;box.innerHTML='<p class="meta">Loading…</p>';
     AAOApi.adminJobApplicants(id).then(function(r){box.innerHTML=r.items.length?r.items.map(appHtml).join(""):'<p class="meta">No applicants yet.</p>';}).catch(function(err){box.innerHTML="";note.textContent=errText(err);});
+    return;
+  }
+  var rp=e.target.closest("[data-rp]");
+  if(rp){
+    var rs=rp.getAttribute("data-rp");
+    if(!window.confirm("Close this report as "+(STATUS_LABEL[rs]||rs)+"? This cannot be undone."))return;
+    setBusy(row,true);
+    AAOApi.adminResolveReport(id,rs,row.querySelector("[data-text]").value.trim()).then(function(r){
+      note.textContent="Saved: "+(STATUS_LABEL[r.status]||r.status)+".";loadStats();return render(false);
+    }).catch(function(err){setBusy(row,false);note.textContent=errText(err);});
     return;
   }
   var fb=e.target.closest("[data-fb]");
