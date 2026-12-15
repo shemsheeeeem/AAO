@@ -1596,6 +1596,26 @@ details.fold>summary:focus{outline:none}
 .dash .btn-line{color:#fff;border-color:rgba(255,255,255,.34);background:transparent}
 .dash .btn-line:hover{border-color:#fff;background:rgba(255,255,255,.08);color:#fff}
 .dash-note{margin:16px 0 0;font-size:.9rem;color:#8DB4EA}
+.retry-btn{appearance:none;min-height:44px;padding:8px 18px;margin:6px 0;border:1.5px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 .9rem var(--body);cursor:pointer}
+.retry-btn:hover{text-decoration:underline}.retry-btn:disabled{opacity:.6;cursor:default}
+.contact-warn{display:block;margin:6px 0 0;padding:8px 12px;border-radius:8px;background:#FFF1F1;border:1px solid #E9A3A3;color:#8A1C1C;font:500 .88rem/1.45 var(--body)}
+.contact-warn[hidden]{display:none}
+.app-compose+.contact-warn{margin:0 14px 12px}
+/* Phones: bigger tap areas (44px) for small buttons and links. Desk rows keep their height: the extra space overlaps the row padding. */
+@media (max-width:760px){
+  #app .dash-act{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 8px;margin:-12px -8px}
+  #app .dash-act+.dash-act{margin-left:8px}
+  #app .dash-toast .dash-act,#app .dash-note .dash-act{margin-top:0;margin-bottom:0}
+  #app .app-crumb,#app .vap-crumb{align-items:center;min-height:44px;margin-top:0;margin-bottom:8px}
+  #app .vap-edit-toggle{display:inline-flex;align-items:center;min-height:44px}
+  #app .skill-star{min-width:31px;min-height:44px;padding:0;font-size:1.5rem}
+  #app .skill-top-btn{min-height:44px;padding:4px 14px}
+  #app .skill-edit,#app .skill-remove{width:44px;height:44px}
+  #app .skill-move{width:44px;height:44px}
+  #app .skill-search-row .skill-custom-btn{min-height:44px}
+  .bugbar .bb-report{min-height:44px}
+  .bugbar .bb-close{width:44px;height:44px}
+}
 @media (max-width:900px){
   .dash-stats,.dash-panels{grid-template-columns:1fr}
 }
@@ -3203,6 +3223,46 @@ function contactInfoIssue(text){
   return "";
 }
 var CONTACT_INFO_MSG="For your safety, contact details and links aren’t allowed on AAO.";
+/* Live mode: say so while the person is still typing, in the text boxes the backend checks (it refuses these when they are saved or sent). */
+(function(){
+  if(!API_ON)return;
+  var FIELDS='#vpf input[type="text"]:not([role="combobox"]):not(#vp-video),#vpf textarea,#jap-letter,#msg-input,#pj-title,#pj-body,#pj-skills';
+  var n=0;
+  function check(el){
+    if(!document.body.contains(el))return;
+    var bad=!!contactInfoIssue(el.value),w=el._contactWarn;
+    if(!w){
+      if(!bad)return;
+      w=el._contactWarn=document.createElement("small");
+      w.className="contact-warn";w.id="contact-warn-"+(++n);w.setAttribute("role","status");
+      var box=el.closest(".app-compose");
+      (box||el).insertAdjacentElement("afterend",w);
+    }
+    w.hidden=!bad;
+    w.textContent=bad?CONTACT_INFO_MSG:"";
+    if(bad)el.setAttribute("aria-describedby",w.id);else el.removeAttribute("aria-describedby");
+  }
+  document.addEventListener("input",function(e){
+    var el=e.target;
+    if(!el.matches||!el.matches(FIELDS))return;
+    clearTimeout(el._contactTimer);
+    el._contactTimer=setTimeout(function(){check(el);},600);
+  });
+})();
+/* A part of the page that could not load: the message, plus a button that loads only that part again (nothing typed elsewhere is lost). */
+function loadFailed(box,html,again){
+  box.innerHTML=html;
+  if(!again)return;
+  var b=document.createElement("button");
+  b.type="button";b.className="retry-btn";b.textContent="Try again";
+  b.addEventListener("click",function(){b.disabled=true;again();});
+  box.appendChild(document.createTextNode(" "));box.appendChild(b);
+}
+/* Live mode: true when the public lists could not be loaded at the start, so an empty list is not mistaken for "no results". */
+var catalogFailed=false;
+function catalogRetry(box){
+  loadFailed(box,'<h3>We could not load this.</h3>',function(){reloadCatalog().then(render);});
+}
 function skillPathLabel(s){
   if(s&&Array.isArray(s.path)&&s.path.length)return s.path.join(" » ");
   if(s&&s.path)return String(s.path);
@@ -3914,7 +3974,7 @@ function U(s){if(!API_ON)return s;var t=document.createElement("textarea");t.inn
 /* Reload listings after the signed-in user changed something, so the public pages show it. */
 function reloadCatalog(){
   if(!API_ON)return Promise.resolve();
-  return AAOApi.loadCatalog(true).then(function(c){TALENT.length=0;JOBS.length=0;TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){console.warn("AAO: could not reload listings",e);});
+  return AAOApi.loadCatalog(true).then(function(c){TALENT.length=0;JOBS.length=0;TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);catalogFailed=false;}).catch(function(e){console.warn("AAO: could not reload listings",e);});
 }
 
 /* Every profile and job has a  photo  field in the data above (photo:"images/name.jpg").
@@ -5244,6 +5304,7 @@ V.talent.init = function(){
       var start=(page-1)*PAGE,slice=list.slice(start,start+PAGE);
       $("#jcount").textContent=list.length+(list.length===1?" job found":" jobs found");
       $("#jres").innerHTML=list.length?slice.map(function(j,i){return jobRow(j,start+i);}).join(""):'<div class="empty"><h3>No openings match yet.</h3><p class="muted">Try another filter or clear the search.</p></div>';
+      if(catalogFailed&&!JOBS.length)catalogRetry($("#jres .empty"));
       var pager=$("#jpager");
       if(!list.length||pages<=1){pager.innerHTML="";pager.hidden=true;}
       else{
@@ -5288,6 +5349,7 @@ V.talent.init = function(){
     var start=(page-1)*PAGE,slice=list.slice(start,start+PAGE);
     $("#tcount").textContent=list.length+(list.length===1?" assistant found":" assistants found");
     $("#tres").innerHTML=list.length?slice.map(talentListRow).join(""):'<div class="empty"><h3>No profiles match yet.</h3><p class="muted">Try a different field or clear the search to see everyone.</p></div>';
+    if(catalogFailed&&!TALENT.length)catalogRetry($("#tres .empty"));
     var pager=$("#tpager");
     if(!list.length||pages<=1){pager.innerHTML="";pager.hidden=true;}
     else{
@@ -6474,10 +6536,10 @@ V.dashboardLive.init = function(){
         var n=j.application_count||0;
         var st=(j.status==="open"?(j.expires_at?"Open · expires "+when(j.expires_at):"Open"):(j.status==="closed"?"Closed":(j.status==="expired"?"Expired · reopen to list it again":"Hidden by an administrator")))+" · "+n+(n===1?" applicant":" applicants");
         var left=j.status==="open"?'<a class="dash-person" href="#job-'+E(j.id)+'"><strong>'+E(j.title)+'</strong><span>'+E(st)+'</span></a>':'<div><strong>'+E(j.title)+'</strong><span>'+E(st)+'</span></div>';
-        var ctl=(n?'<button type="button" class="dash-act" data-job-act="applicants" data-job-id="'+E(j.id)+'">Applicants</button> ':"")+(j.status==="open"?'<button type="button" class="dash-act" data-job-act="close" data-job-id="'+E(j.id)+'">Close</button>':(j.status==="closed"||j.status==="expired"?'<button type="button" class="dash-act" data-job-act="reopen" data-job-id="'+E(j.id)+'">Reopen</button>':""));
+        var ctl=(n?'<button type="button" class="dash-act" data-job-act="applicants" data-job-id="'+E(j.id)+'">Applicants</button> ':"")+(j.status==="hidden"?"":'<a class="dash-act" href="#edit-job-'+E(j.id)+'">Edit</a> ')+(j.status==="open"?'<button type="button" class="dash-act" data-job-act="close" data-job-id="'+E(j.id)+'">Close</button>':(j.status==="closed"||j.status==="expired"?'<button type="button" class="dash-act" data-job-act="reopen" data-job-id="'+E(j.id)+'">Reopen</button>':""));
         return '<div class="dash-row">'+left+'<span>'+ctl+'</span></div><div class="dash-note" data-apps-for="'+E(j.id)+'" hidden></div>';
       }).join("");
-    }).catch(function(err){if(document.body.contains(box))box.innerHTML='<p class="dash-note">We could not load your jobs. '+E(err.message)+'</p>';});
+    }).catch(function(err){if(document.body.contains(box)){box.innerHTML='<p class="dash-note"></p>';loadFailed(box.firstChild,"We could not load your jobs. "+E(err.message),paint);}});
   }
   if(box.getAttribute("data-bound"))return;
   box.setAttribute("data-bound","1");
@@ -6501,7 +6563,7 @@ V.dashboardLive.init = function(){
           var link=(a.link_url&&/^https:\/\//i.test(a.link_url))?' · <a href="'+E(a.link_url)+'" target="_blank" rel="noopener noreferrer">Sample work</a>':"";
           return '<div style="margin:10px 0 14px">'+who+(a.status==="withdrawn"?" · <em>Withdrawn</em>":"")+'<br>'+E(a.letter).replace(/\n/g,"<br>")+'<br><small>'+(a.proposed_amount!=null?"Price: $"+E(a.proposed_amount)+" · ":"")+"Can start: "+E(start[a.start_when]||"")+link+" · "+E(when(a.created_at))+'</small></div>';
         }).join("");
-      }).catch(function(err){btn.disabled=false;panel.innerHTML="We could not load the applicants. "+E(err.message);});
+      }).catch(function(err){btn.disabled=false;loadFailed(panel,"We could not load the applicants. "+E(err.message),function(){panel.hidden=true;btn.click();});});
       return;
     }
     (act==="close"?AAOApi.closeJob(id):AAOApi.reopenJob(id)).then(function(){
@@ -7025,20 +7087,20 @@ V.vaProfile.init = function(){
   var root=$("#vap"),form=$("#vpf"),note=$("#vp-note"),p=loadVaProfile(u);
   if(VP_NEW&&$("#vap-photos")){
     var phBox=$("#vap-photos");
-    (VPA.hasTalentProfile()?VPA.myPhotos():Promise.resolve([])).then(function(l){
+    (function loadPh(){(VPA.hasTalentProfile()?VPA.myPhotos():Promise.resolve([])).then(function(l){
       if(!document.body.contains(phBox))return;
       setFoldCount(phBox,l.length);
       phBox.innerHTML=l.length?photoGridHtml(l.map(function(x){return {url:x.url,caption:escHtml(x.caption)};})):'<p class="vap-desc">Add up to '+PHOTO_MAX+' photos with Edit profile.</p>';
-    }).catch(function(){phBox.innerHTML='<p class="vap-desc">We could not load your photos.</p>';});
+    }).catch(function(){phBox.innerHTML='<p class="vap-desc"></p>';loadFailed(phBox.firstChild,"We could not load your photos.",loadPh);});})();
   }
   if(VP_NEW&&$("#vap-pages")){
     var pgBox=$("#vap-pages");
-    (VPA.hasTalentProfile()?VPA.myPages():Promise.resolve([])).then(function(l){
+    (function loadPg(){(VPA.hasTalentProfile()?VPA.myPages():Promise.resolve([])).then(function(l){
       if(!document.body.contains(pgBox))return;
       l=l.slice().sort(function(a,b){return (b.featured?1:0)-(a.featured?1:0)||a.sort-b.sort;});
       setFoldCount(pgBox,l.length);
       pgBox.innerHTML=l.length?pagesHtml(l.map(function(x){return {title:x.title,body:x.body,featured:x.featured,images:x.images.map(function(im){return im.url;})};})):'<p class="vap-desc">Show your best work: add up to '+PAGE_MAX+' pages with Edit profile.</p>';
-    }).catch(function(){pgBox.innerHTML='<p class="vap-desc">We could not load your portfolio pages.</p>';});
+    }).catch(function(){pgBox.innerHTML='<p class="vap-desc"></p>';loadFailed(pgBox.firstChild,"We could not load your portfolio pages.",loadPg);});})();
   }
   function fill(){
     $("#vp-name").value=U(p.name||"");
@@ -7280,7 +7342,7 @@ V.vaApplications.init = function(){
         var ctl=(a.status==="submitted"||a.status==="shortlisted")?'<button type="button" class="dash-act" data-app-withdraw="'+E(a.id)+'">Withdraw</button>':"";
         return '<div class="dash-row">'+left+ctl+'</div>';
       }).join("");
-    }).catch(function(err){if(document.body.contains(box))box.innerHTML='<p class="dash-note">We could not load your applications. '+E(err.message)+'</p>';});
+    }).catch(function(err){if(document.body.contains(box)){box.innerHTML='<p class="dash-note"></p>';loadFailed(box.firstChild,"We could not load your applications. "+E(err.message),paint);}});
   }
   if(box.getAttribute("data-bound"))return;
   box.setAttribute("data-bound","1");
@@ -7332,7 +7394,7 @@ function bindIdSection(){
     status.innerHTML="<strong>"+t.label+".</strong> "+t.text;
     send.textContent=st&&st.status!=="none"?"Upload a new photo":"Upload ID";
   }
-  AAOApi.identityStatus().then(show).catch(function(){status.textContent="We could not load your ID status. Please refresh the page.";});
+  (function loadId(){AAOApi.identityStatus().then(show).catch(function(){loadFailed(status,"We could not load your ID status. Please refresh the page.",loadId);});})();
   send.addEventListener("click",function(){
     var f=file.files&&file.files[0];
     note.classList.add("show");
@@ -7594,13 +7656,13 @@ V.vaSettings.init = function(){
     syncAuthNav();
   });
 };
-V.postJob = function(){
+V.postJob = function(editId){
   var u=getDemoUser();
   if(!u)return V.login();
   return '<section class="app-page"><div class="wrap">'+
     '<a class="app-crumb" href="#dashboard">← Back to client desk</a>'+
-    '<div class="app-card"><h1>Post a job</h1><p class="lede">'+(API_ON?"Describe the role. Your job goes live as soon as you post it and stays open until you close it.":"Describe the role. Saved locally for now — hook this form to your API when the backend is ready.")+'</p>'+
-    '<form class="app-form" id="pjf" novalidate>'+
+    '<div class="app-card"><h1>'+(editId?"Edit job":"Post a job")+'</h1>'+(editId?'<div id="pj-load" class="app-note" role="status">Loading…</div>':'<p class="lede">'+(API_ON?"Describe the role. Your job goes live as soon as you post it and stays open until you close it.":"Describe the role. Saved locally for now — hook this form to your API when the backend is ready.")+'</p>')+
+    '<form class="app-form" id="pjf" novalidate'+(editId?' data-edit="'+escAttr(editId)+'" hidden':'')+'>'+
       '<label class="field">Job title<input type="text" id="pj-title" required placeholder="Part-time executive assistant" maxlength="120"></label>'+
       '<label class="field">What do you need help with?<textarea id="pj-body" required placeholder="Hours, tools, and the outcomes you want in the first 30 days"></textarea></label>'+
       '<div class="two">'+
@@ -7613,10 +7675,44 @@ V.postJob = function(){
       '<div class="notice" id="pj-note" role="status"></div>'+
     '</form></div></div></section>';
 };
+/* Live mode: change one of your own jobs (#edit-job-<id>). Same form as Post a job; status, pay and location are not touched. */
+function editJobInit(form,note){
+  var id=form.getAttribute("data-edit"),E=AAOApi.esc,load=$("#pj-load"),btn=form.querySelector('button[type="submit"]'),before=null,saving=false;
+  function row(){return {title:$("#pj-title").value.trim(),body:$("#pj-body").value.trim(),category:$("#pj-cat").value,availability:$("#pj-avail").value,skills:$("#pj-skills").value.trim()};}
+  btn.textContent="Save changes";
+  (function start(){
+    load.textContent="Loading…";
+    AAOApi.ownJob(id).then(function(j){
+      if(!document.body.contains(form))return;
+      $("#pj-title").value=j.title;$("#pj-body").value=j.body;$("#pj-cat").value=j.category;$("#pj-avail").value=j.availability;$("#pj-skills").value=j.skills;
+      before=row();load.hidden=true;form.hidden=false;
+    }).catch(function(err){if(document.body.contains(form))loadFailed(load,"We could not load this job. "+E(err.message),err.status===404?null:start);});
+  })();
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(saving||!before)return;
+    var now=row();
+    note.classList.add("show");
+    if(now.title.length<6||now.body.length<20){note.innerHTML="<strong>Add more detail.</strong>Use a clear title and describe the work.";return;}
+    if(now.body.length>8000){note.innerHTML="<strong>That description is too long.</strong>Please keep it under 8,000 characters.";return;}
+    saving=true;btn.disabled=true;note.innerHTML="<strong>Saving…</strong>";
+    AAOApi.updateJob(id,before,now).then(function(job){
+      before=now;
+      return (job?reloadCatalog():Promise.resolve()).then(function(){
+        saving=false;btn.disabled=false;
+        note.innerHTML="<strong>Changes saved.</strong><a href='#dashboard'>Back to desk</a>";
+      });
+    }).catch(function(err){
+      saving=false;btn.disabled=false;
+      note.innerHTML="<strong>We could not save your changes.</strong>"+E(err.message);
+    });
+  });
+}
 V.postJob.init = function(){
   var u=requireClientPage();
   if(!u)return;
   var form=$("#pjf"),note=$("#pj-note");
+  if(form.getAttribute("data-edit")){editJobInit(form,note);return;}
   var drafts=API_ON?[]:localStore("aao_job_drafts",[]);
   /* Live mode: one job per press. The button is locked while sending, and after success, so a double-click or a second press cannot post the same job again. */
   var pjSending=false,pjPosted=false,pjBtn=form.querySelector('button[type="submit"]');
@@ -7786,7 +7882,7 @@ V.messagesLive.init = function(){
     if(y>0)window.scrollTo(0,y);
   }
   function load(after){
-  function fail(err){box.innerHTML='<h1>Messages</h1><div class="notice show" role="status"><strong>We could not load your messages.</strong>'+E(err&&err.message||"Please try again.")+'</div>';}
+  function fail(err){box.innerHTML='<h1>Messages</h1><div class="notice show" role="status"></div>';loadFailed(box.querySelector(".notice"),"<strong>We could not load your messages.</strong>"+E(err&&err.message||"Please try again."),render);}
   /* One conversation, oldest first: the client's messages and the assistant's replies to each. mine = which side is looking. */
   function bubbles(inquiries,mine){
     var all=[];
@@ -8237,7 +8333,7 @@ function render(){
   /* Live mode: someone who arrived from a password-reset email must choose a new password before using the site (signing out or cancelling ends this). */
   if(API_ON&&AAOApi.recoveryPending()&&h!=="reset-password"){h="reset-password";current="reset-password";try{history.replaceState(null,"","#reset-password");}catch(e){}}
   var view,arg,key=h,title;
-  var needsAuth=h==="admin"||h==="dashboard"||h==="post-job"||h==="va-profile"||h==="va-applications"||h==="va-saved"||h==="va-settings"||h==="messages"||h.indexOf("messages-")===0;
+  var needsAuth=h==="admin"||h==="dashboard"||h==="post-job"||h.indexOf("edit-job-")===0||h==="va-profile"||h==="va-applications"||h==="va-saved"||h==="va-settings"||h==="messages"||h.indexOf("messages-")===0;
   if(needsAuth&&!getDemoUser()){h="login";key="login";}
   /* Already signed in: the sign-up page is not for you. A client who pressed Post a job goes straight to the form; everyone else to their desk. */
   if(h==="join"&&getDemoUser()){var ju=getDemoUser(),ji="";try{ji=sessionStorage.getItem("aao_jintent")||"";sessionStorage.removeItem("aao_jintent");}catch(e){}h=(ju.role!=="va"&&ji==="post")?"post-job":"dashboard";key=h;current=h;try{history.replaceState(null,"","#"+h);}catch(e){}}
@@ -8254,6 +8350,7 @@ function render(){
     if(API_ON&&jj&&!jj._full){jj._full=true;AAOApi.loadJob(arg).then(function(full){var i=JOBS.indexOf(jj);if(i>=0)JOBS[i]=full;if(currentRoute()==="job-"+arg)render();}).catch(function(e){console.warn("AAO: could not load job",e);});}}
   else if(h==="jobs"){view=V.talent;title=TITLES.jobs;key="jobs";}
   else if(h==="post-job"){view=V.postJob;title=TITLES["post-job"];key="dashboard";}
+  else if(API_ON&&/^edit-job-[0-9a-f-]{36}$/i.test(h)){view=V.postJob;arg=h.slice(9);title="Edit job | AAO";key="dashboard";}
   else if(h==="va-profile"){view=V.vaProfile;title=TITLES["va-profile"];key="va-profile";}
   else if(h==="va-applications"){view=V.vaApplications;title=TITLES["va-applications"];key="va-applications";}
   else if(h==="va-saved"){view=V.vaSaved;title=TITLES["va-saved"];key="va-saved";}
@@ -8405,7 +8502,7 @@ if(API_ON){
   }).then(function(){
     return Promise.all([
       AAOApi.currentUser().then(function(u){if(u){setDemoUser(u);return AAOApi.refreshMine(u);}clearDemoUser();}).catch(function(){clearDemoUser();}),
-      AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){console.warn("AAO: could not load listings",e);})
+      AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){catalogFailed=true;console.warn("AAO: could not load listings",e);})
     ]);
   }).then(function(){clearTimeout(bootTimer);render();initBugBar();});
 }else{
