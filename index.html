@@ -6097,6 +6097,8 @@ function syncAuthNav(){
     if(avatar)avatar.textContent=(name.charAt(0)||"V").toUpperCase();
     if(nm)nm.textContent=name;
     if(role)role.textContent="Virtual assistant";
+    /* Saving jobs is not built on the live site yet (demo mode keeps it), so its menu link is hidden there. */
+    var savedLink=document.querySelector("#acctPanel")&&document.querySelector("#acctPanel").querySelector('a[href="#va-saved"]');if(savedLink)savedLink.hidden=API_ON;
     if(loginLink)loginLink.hidden=true;
     if(cta)cta.hidden=true;
     closeAcctMenu();
