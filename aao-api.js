@@ -562,6 +562,14 @@
       throw e;
     }
   }
+  /* New-message alerts: conversations with messages the user has not opened yet, and marking one as read when it is opened. */
+  async function unreadMessages() {
+    var r = await call("GET", "/me/unread-messages", undefined, { auth: true, fresh: true });
+    return r.data || { total: 0, threads: [] };
+  }
+  async function markRead(inquiryId) {
+    await call("POST", "/me/inquiries/" + encodeURIComponent(inquiryId) + "/read", undefined, { auth: true });
+  }
   async function sendInquiry(u, talentId, message) {
     await ensureEmployerProfile(u);
     try {
@@ -918,6 +926,8 @@
     receivedInquiries: receivedInquiries,
     sendInquiry: sendInquiry,
     sendReply: sendReply,
+    unreadMessages: unreadMessages,
+    markRead: markRead,
     refreshMine: refreshMine,
     myTalentForUi: myTalentForUi, profileState: profileState, myProfileId: myProfileId,
     saveTalentProfile: saveTalentProfile,

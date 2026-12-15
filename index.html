@@ -1633,6 +1633,14 @@ details.fold>summary:focus{outline:none}
 .app-conv{display:block;width:100%;text-align:left;appearance:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:transparent;color:#EAF0FA;padding:14px 18px;cursor:pointer}
 .app-conv:hover,.app-conv.is-on{background:#12294F}
 .app-conv strong{display:block;color:#fff}
+.msg-badge{display:inline-block;min-width:20px;height:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:#E5484D;color:#fff;font-size:12px;font-weight:700;line-height:20px;text-align:center;vertical-align:middle}
+.msg-new{font-style:normal;display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:#E5484D;color:#fff;font-size:11px;font-weight:700;vertical-align:middle}
+.menu-btn{position:relative}
+.menu-btn.has-new::after{content:"";position:absolute;top:5px;right:5px;width:10px;height:10px;border-radius:50%;background:#E5484D;border:2px solid var(--navy-950)}
+.msg-toast{position:fixed;top:88px;right:16px;z-index:160;display:flex;align-items:center;gap:8px;max-width:calc(100% - 32px);padding:10px 8px 10px 16px;border-radius:14px;background:var(--navy-800);border:1px solid rgba(255,255,255,.18);box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.msg-toast a{color:#fff;text-decoration:none}
+.msg-toast a strong{color:var(--gold-400)}
+.msg-toast button{background:none;border:0;color:#fff;font-size:22px;line-height:1;width:36px;height:36px;cursor:pointer;flex:none}
 .app-conv span{display:block;margin-top:3px;color:#A8B9D6;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app-stream{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
 .app-bubble{max-width:80%;padding:10px 12px;border-radius:14px;font-size:.95rem;line-height:1.45;white-space:pre-wrap}
@@ -7745,6 +7753,19 @@ V.messagesLive.init = function(){
   var hash=(location.hash||"").replace(/^#/,"");
   var slug=hash.indexOf("messages-")===0?hash.slice(9):"";
   function when(s){try{return new Date(s).toLocaleString([],{dateStyle:"medium",timeStyle:"short"});}catch(e){return "";}}
+  /* Unread counts come with the messages, so "New" labels are right on the first draw; an old API without alerts just shows none. */
+  function withUnread(p){return Promise.all([p,AAOApi.unreadMessages().catch(function(){return null;})]).then(function(r){if(r[1])msgAlertsSet(r[1]);return r[0];});}
+  function isNew(id,cur){return id!==cur&&msgAlertsFor(u,id)>0?' <em class="msg-new">New</em>':"";}
+  /* The open conversation is being read now: clear its alert. */
+  function opened(id,anyMessage){if(!anyMessage||!msgAlertsFor(u,id))return;msgAlertsClear(u,id);AAOApi.markRead(anyMessage).catch(function(){});}
+  /* Redraw with fresh messages, keeping a half-written message. */
+  V.messagesLive.reload=function(){
+    if(!document.body.contains(box)){V.messagesLive.reload=null;return;}
+    var inp=box.querySelector("#msg-input"),draft=inp?inp.value:"",focus=inp&&document.activeElement===inp;
+    load(function(){var i=box.querySelector("#msg-input");if(i&&draft){i.value=draft;}if(i&&focus)i.focus();});
+  };
+  load();
+  function load(after){
   function fail(err){box.innerHTML='<h1>Messages</h1><div class="notice show" role="status"><strong>We could not load your messages.</strong>'+E(err&&err.message||"Please try again.")+'</div>';}
   /* One conversation, oldest first: the client's messages and the assistant's replies to each. mine = which side is looking. */
   function bubbles(inquiries,mine){
@@ -7757,7 +7778,7 @@ V.messagesLive.init = function(){
     return all.map(function(m){return '<div class="app-bubble '+(m.side===mine?"me":"them")+'">'+E(m.text).replace(/\n/g,"<br>")+'<br><small>'+E(when(m.at))+'</small></div>';}).join("");
   }
   if(u.role==="va"){
-    AAOApi.receivedInquiries().then(function(list){
+    withUnread(AAOApi.receivedInquiries()).then(function(list){
       if(!document.body.contains(box))return;
       var head='<h1>Inquiries</h1><p class="lede">Clients who contacted you through your profile.</p>';
       if(!list.length){box.innerHTML=head+'<p class="muted">No inquiries yet. Complete your profile so clients can find you.</p>';return;}
@@ -7769,12 +7790,13 @@ V.messagesLive.init = function(){
       });
       var cur=threads[slug]||threads[ids[0]];
       box.innerHTML=head+
-        '<div class="app-split"><aside class="app-side">'+ids.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+threads[id].name+'</strong><span>'+E(when(threads[id].last.created_at))+'</span></a>';}).join("")+'</aside>'+
+        '<div class="app-split"><aside class="app-side">'+ids.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+threads[id].name+isNew(id,cur.id)+'</strong><span>'+E(when(threads[id].last.created_at))+'</span></a>';}).join("")+'</aside>'+
         '<section class="app-thread"><div class="app-thread-head"><div><h2>'+cur.name+'</h2></div></div>'+
         '<div class="app-stream" id="msg-stream">'+bubbles(cur.msgs,"va")+'</div>'+
         '<form class="app-compose" id="msg-form"><textarea id="msg-input" aria-label="Write a message" placeholder="Write a message…" required minlength="2" maxlength="2000"></textarea><button type="submit">Send</button></form>'+
         '<div class="notice" id="msg-note" role="status"></div></section></div>';
       var stream=box.querySelector("#msg-stream");stream.scrollTop=stream.scrollHeight;
+      opened(cur.id,cur.id);
       var form=box.querySelector("#msg-form"),input=box.querySelector("#msg-input"),note=box.querySelector("#msg-note"),busy=false;
       form.addEventListener("submit",function(e){
         e.preventDefault();
@@ -7787,10 +7809,11 @@ V.messagesLive.init = function(){
           busy=false;setNote(note,"<strong>We could not send that.</strong>"+E(err.message),true);
         });
       });
+      if(after)after();
     }).catch(fail);
     return;
   }
-  AAOApi.sentInquiries().then(function(items){
+  withUnread(AAOApi.sentInquiries()).then(function(items){
     var groups={},order=[];
     items.forEach(function(i){
       var id=i.talent.id;
@@ -7802,7 +7825,7 @@ V.messagesLive.init = function(){
     if(!order.length){box.innerHTML='<h1>Messages</h1><p class="lede">You have not contacted anyone yet.</p><a class="btn btn-gold" href="#talent">Browse assistants</a>';return;}
     var cur=groups[slug]||groups[order[0]];
     box.innerHTML='<h1>Messages</h1>'+
-      '<div class="app-split"><aside class="app-side">'+order.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+groups[id].name+'</strong><span>'+groups[id].msgs.length+' sent</span></a>';}).join("")+'</aside>'+
+      '<div class="app-split"><aside class="app-side">'+order.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+groups[id].name+isNew(id,cur.id)+'</strong><span>'+groups[id].msgs.length+' sent</span></a>';}).join("")+'</aside>'+
       '<section class="app-thread"><div class="app-thread-head"><div><h2>'+cur.name+'</h2><p>Your message is saved to their inbox.</p></div></div>'+
       '<div class="app-stream" id="msg-stream">'+(cur.msgs.length?bubbles(cur.msgs,"client"):'<p class="muted">Introduce yourself and what you need help with.</p>')+'</div>'+
       '<form class="app-compose" id="msg-form"><textarea id="msg-input" placeholder="Write a message (at least 10 characters)…" required minlength="10" maxlength="2000"></textarea><button type="submit">Send</button></form>'+
@@ -7810,6 +7833,7 @@ V.messagesLive.init = function(){
       '<p class="app-note" style="margin-top:14px">Messages are saved for the assistant to read when they sign in. Email notifications are not switched on yet.</p>';
     if(!document.body.contains(box))return; /* a newer render replaced this screen while the data was loading */
     var stream=box.querySelector("#msg-stream");if(stream)stream.scrollTop=stream.scrollHeight;
+    opened(cur.id,cur.msgs[0]&&cur.msgs[0].id);
     var form=box.querySelector("#msg-form"),input=box.querySelector("#msg-input"),note=box.querySelector("#msg-note"),sending=false;
     form.addEventListener("submit",function(e){
       e.preventDefault();
@@ -7824,7 +7848,9 @@ V.messagesLive.init = function(){
         note.innerHTML="<strong>We could not send that.</strong>"+E(err.status===403?"Please confirm your email address first (check your inbox), then try again.":err.message);
       });
     });
+    if(after)after();
   }).catch(fail);
+  }
 };
 V.messages.init = function(){
   var u=requireAuthPage();
@@ -8225,12 +8251,78 @@ function render(){
   if(API_ON){var dt=document.createElement("textarea");dt.innerHTML=title;title=dt.value;} /* titles contain API text that was HTML-escaped for the page body */
   document.title=title;
   syncAuthNav();
+  msgAlertsPaint();
+  msgAlertsCheck(false);
   Array.prototype.forEach.call(document.querySelectorAll(".nav a[data-r]"),function(a){if(a.getAttribute("data-r")===key)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
   closeMenu();
   document.body.classList.remove("booting");
   window.scrollTo(0,0);
   if(window.aaoSyncScroll)window.aaoSyncScroll();
 }
+/* New-message alerts (decision 93): a count on Messages, "New" on conversations and a short notice; checked about every 30 seconds
+   while the page is open. Old API without alerts: every call fails quietly and nothing is shown. */
+var msgAlerts={total:0,threads:[],ready:false,user:"",busy:false,last:0};
+function msgAlertsReset(user){msgAlerts={total:0,threads:[],ready:false,user:user||"",busy:false,last:0};}
+function msgAlertsSet(d){msgAlerts.total=d&&d.total||0;msgAlerts.threads=d&&d.threads||[];msgAlerts.ready=true;msgAlertsPaint();}
+/* Unread messages in one conversation: an assistant's by thread id, a client's by the assistant's profile id. */
+function msgAlertsFor(u,id){
+  var t=msgAlerts.threads.filter(function(x){return u.role==="va"?x.thread_id===id:x.talent_profile_id===id;})[0];
+  return t?t.unread:0;
+}
+function msgAlertsClear(u,id){
+  msgAlerts.threads=msgAlerts.threads.filter(function(x){return u.role==="va"?x.thread_id!==id:x.talent_profile_id!==id;});
+  msgAlerts.total=msgAlerts.threads.reduce(function(n,x){return n+x.unread;},0);
+  msgAlertsPaint();
+}
+function msgAlertsPaint(){
+  var n=msgAlerts.total||0;
+  Array.prototype.forEach.call(document.querySelectorAll('.nav a[data-r="messages"], .dash-actions a[href="#messages"]'),function(a){
+    var b=a.querySelector(".msg-badge");
+    if(!n){if(b)a.removeChild(b);return;}
+    if(!b){b=document.createElement("span");b.className="msg-badge";a.appendChild(b);}
+    b.innerHTML=(n>99?"99+":String(n))+'<span class="sr-only"> new</span>';
+  });
+  var mb=document.getElementById("menuBtn");if(mb)mb.classList.toggle("has-new",n>0);
+}
+function msgAlertsNotice(u){
+  var t=msgAlerts.threads[0];
+  if(!t)return;
+  var key="aao_msg_noticed",seen="";
+  try{seen=sessionStorage.getItem(key)||"";}catch(e){}
+  if(seen&&seen.split("|")[0]===u.email&&seen.split("|")[1]>=t.last_at)return;
+  try{sessionStorage.setItem(key,u.email+"|"+t.last_at);}catch(e){}
+  var E=AAOApi.esc,old=document.getElementById("msgToast");if(old)old.parentNode.removeChild(old);
+  var many=msgAlerts.threads.length>1,id=u.role==="va"?t.thread_id:t.talent_profile_id;
+  var text=many?"You have "+msgAlerts.total+" new messages":(t.name?"New message from <strong>"+E(t.name)+"</strong>":"New message");
+  var el=document.createElement("div");el.className="msg-toast";el.id="msgToast";el.setAttribute("role","status");
+  el.innerHTML='<a href="#messages'+(many||!id?"":"-"+E(id))+'">'+text+'</a><button type="button" aria-label="Close">×</button>';
+  document.body.appendChild(el);
+  function close(){if(el.parentNode)el.parentNode.removeChild(el);}
+  el.querySelector("button").addEventListener("click",close);
+  el.querySelector("a").addEventListener("click",function(){setTimeout(close,0);});
+  setTimeout(close,10000);
+}
+function msgAlertsCheck(force){
+  var u=getDemoUser();
+  if(!API_ON||!u||(u.role!=="va"&&u.role!=="client")){if(msgAlerts.user||msgAlerts.total){msgAlertsReset("");msgAlertsPaint();}return;}
+  if(u.email!==msgAlerts.user){msgAlertsReset(u.email);msgAlertsPaint();}
+  if(msgAlerts.busy||document.visibilityState==="hidden")return;
+  if(!force&&Date.now()-msgAlerts.last<25000)return;
+  msgAlerts.busy=true;msgAlerts.last=Date.now();
+  var wasReady=msgAlerts.ready,before=wasReady&&msgAlerts.threads[0]?msgAlerts.threads[0].last_at:"";
+  AAOApi.unreadMessages().then(function(d){
+    if(u.email!==msgAlerts.user)return;
+    msgAlertsSet(d);
+    var newest=msgAlerts.threads[0]?msgAlerts.threads[0].last_at:"";
+    if(!newest||newest<=before)return;
+    var h=currentRoute();
+    /* On the messages page the conversation redraws instead (keeping what was being typed); elsewhere a short notice. */
+    if(h==="messages"||h.indexOf("messages-")===0){if(wasReady&&V.messagesLive.reload)V.messagesLive.reload();}
+    else msgAlertsNotice(u);
+  }).catch(function(){}).then(function(){msgAlerts.busy=false;});
+}
+setInterval(function(){msgAlertsCheck(false);},30000);
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")msgAlertsCheck(false);});
 var menuBtn=$("#menuBtn"),nav=$("#nav");
 function setMenuIcon(open){menuBtn.innerHTML=icon(open?"close":"menu");menuBtn.setAttribute("aria-expanded",open?"true":"false");menuBtn.setAttribute("aria-label",open?"Close menu":"Open menu");}
 function closeMenu(){nav.classList.remove("open");setMenuIcon(false);}
