@@ -592,6 +592,23 @@
       throw e;
     }
   }
+  /* One of the client's own jobs, and saving changes to it. Only the fields that changed are sent, so everything else (pay, location) stays as it is. */
+  async function ownJob(id) {
+    var r = await call("GET", "/me/jobs/" + encodeURIComponent(id), undefined, { auth: true, fresh: true });
+    var j = r.data, type = (j.talent_type && j.talent_type.name) || "";
+    return { id: j.id, status: j.status, title: j.title || "", body: j.description || "", category: TYPE_TO_CAT[type] || "Admin", availability: JOBTYPE[j.job_type] || "Part-time", skills: (j.skills || []).join(", ") };
+  }
+  async function updateJob(id, before, row) {
+    var body = {};
+    if (row.title !== before.title) body.title = row.title;
+    if (row.body !== before.body) body.description = row.body;
+    if (row.availability !== before.availability) body.job_type = JOBTYPE_BACK[row.availability] || "part_time";
+    if (row.category !== before.category) body.talent_type_id = typeIdForCat(row.category);
+    if (row.skills !== before.skills) body.skills = splitList(row.skills, 15);
+    if (!Object.keys(body).length) return null; /* nothing changed */
+    var r = await call("PATCH", "/me/jobs/" + encodeURIComponent(id), body, { auth: true });
+    return r.data;
+  }
   async function closeJob(id) {
     var r = await call("POST", "/me/jobs/" + encodeURIComponent(id) + "/close", undefined, { auth: true });
     return r.data;
@@ -908,7 +925,7 @@
 
   window.AAOApi = {
     applyToJob: applyToJob, myApplications: myApplications, withdrawApplication: withdrawApplication, jobApplicants: jobApplicants,
-    myJobs: myJobs, closeJob: closeJob, reopenJob: reopenJob,
+    myJobs: myJobs, ownJob: ownJob, updateJob: updateJob, closeJob: closeJob, reopenJob: reopenJob,
     report: report,
     turnstileSiteKey: function () { return cfg.turnstileSiteKey || ""; },
     /* betaMode: true shows the Beta tag and the "Found a bug? Report" bar (aao-config.js). Off when missing. */
