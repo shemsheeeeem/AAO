@@ -114,11 +114,12 @@ var $=function(s,r){return (r||document).querySelector(s);};
 var E=function(v){return AAOApi.esc(v==null?"":String(v));};
 var A=function(v){return AAOApi.escAttr(v==null?"":String(v));};
 var app=$("#app");
-var TABS=[["ids","Government IDs"],["tests","Test results"],["jobs","Jobs"],["messages","Messages"],["assistants","Assistants"],["bugs","Bug reports & help"]];
+var TABS=[["ids","Government IDs"],["tests","Test results"],["jobs","Jobs"],["messages","Messages"],["assistants","Assistants"],["reports","Reports"],["bugs","Bug reports & help"]];
 var START={immediately:"Immediately",within_week:"Within a week",in_two_weeks:"In 2 weeks",in_a_month:"In a month"};
 var JOBTYPE={full_time:"Full-time",part_time:"Part-time",contract:"Project-based",one_off:"One-off"};
-var STATUS_LABEL={submitted:"Waiting",approved:"Approved",verified:"Verified",rejected:"Rejected",open:"Open",closed:"Closed",expired:"Expired",hidden:"Hidden",visible:"Visible",withdrawn:"Withdrawn",done:"Done",shortlisted:"Shortlisted",none:"Not sent"};
-var state={tab:"ids",review:"submitted",jobStatus:"",flagged:false,talentStatus:"",q:"",fbStatus:"open"};
+var STATUS_LABEL={submitted:"Waiting",approved:"Approved",verified:"Verified",rejected:"Rejected",open:"Open",closed:"Closed",expired:"Expired",hidden:"Hidden",visible:"Visible",withdrawn:"Withdrawn",done:"Done",shortlisted:"Shortlisted",none:"Not sent",dismissed:"Dismissed",actioned:"Action taken"};
+var REASON={spam:"Spam",inappropriate:"Inappropriate",scam:"Scam or fraud",other:"Other"};
+var state={tab:"ids",review:"submitted",jobStatus:"",flagged:false,talentStatus:"",q:"",fbStatus:"open",rpStatus:"open"};
 
 function when(v){if(!v)return "";var d=new Date(v);return isNaN(d)?"":d.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"});}
 function badge(s,label){return '<span class="badge s-'+A(s)+'">'+E(label||STATUS_LABEL[s]||s)+'</span>';}
@@ -156,7 +157,7 @@ function shell(){
     '<p class="lede">Pick a card to open that section.</p>'+
     '<nav class="stats" id="stats" aria-label="Sections">'+
       stat("ids","Government IDs","waiting for review")+stat("tests","Test results","waiting for review")+stat("jobs","Jobs","open now")+
-      stat("messages","Messages","with contact details")+stat("assistants","Assistants","profiles in total")+stat("bugs","Bug reports & help","not done yet")+
+      stat("messages","Messages","with contact details")+stat("assistants","Assistants","profiles in total")+stat("reports","Reports","open")+stat("bugs","Bug reports & help","not done yet")+
     '</nav>'+
     '<section class="card" aria-labelledby="sec-title">'+
       '<div class="panel-head"><h2 id="sec-title"></h2><span class="meta" id="sec-sub"></span></div>'+
@@ -173,7 +174,7 @@ function shell(){
   loadTab();
 }
 function stat(tab,name,sub){return '<button type="button" class="stat" data-go="'+tab+'"><span class="s-name">'+E(name)+'</span><b data-stat="'+tab+'">…</b><span class="s-sub">'+E(sub)+'</span></button>';}
-var SUB={bugs:"Bug reports from the Beta bar and messages from the Help & Support form. Mark each one done when it is handled.",ids:"Approve or reject ID photos. Files open in a new tab for 60 seconds.",tests:"Verify or reject test results. Files open in a new tab for 60 seconds.",jobs:"Who posted each job and who applied.",messages:"Client messages to assistants, with both emails.",assistants:"Every profile, hidden ones too, with details clients never see."};
+var SUB={reports:"Reports from “Report this profile” and “Report this job”. To act on one, hide the job in Jobs or the profile in Assistants.",bugs:"Bug reports from the Beta bar and messages from the Help & Support form. Mark each one done when it is handled.",ids:"Approve or reject ID photos. Files open in a new tab for 60 seconds.",tests:"Verify or reject test results. Files open in a new tab for 60 seconds.",jobs:"Who posted each job and who applied.",messages:"Client messages to assistants, with both emails.",assistants:"Every profile, hidden ones too, with details clients never see."};
 function count(r){var n=r.items?r.items.length:r.length;return n+((r.meta&&r.meta.has_more)?"+":"");}
 function loadStats(){
   var set=function(k,v){var el=$('[data-stat="'+k+'"]');if(el)el.textContent=v;};
@@ -189,6 +190,10 @@ function loadStats(){
     set("bugs",count(r));
     var card=$('[data-go="bugs"]');if(card)card.classList.toggle("alert",r.items.length>0);
   }).catch(function(){set("bugs","–");});
+  AAOApi.adminReports({status:"open"}).then(function(r){
+    set("reports",count(r));
+    var card=$('[data-go="reports"]');if(card)card.classList.toggle("alert",r.items.length>0);
+  }).catch(function(){set("reports","–");});
   AAOApi.adminTalentList({limit:1}).then(function(r){set("assistants",r.meta&&typeof r.meta.total==="number"?r.meta.total:count(r));}).catch(function(){set("assistants","–");});
 }
 
@@ -241,6 +246,9 @@ function drawBar(){
   }else if(state.tab==="bugs"){
     bar.innerHTML='<label for="f-fb">Show</label><select id="f-fb"><option value="open">Not done yet</option><option value="done">Done</option><option value="">All</option></select><button type="button" class="btn btn-sm" data-refresh>Refresh</button>';
     $("#f-fb").value=state.fbStatus;$("#f-fb").onchange=function(){state.fbStatus=this.value;render(false);};
+  }else if(state.tab==="reports"){
+    bar.innerHTML='<label for="f-rp">Show</label><select id="f-rp"><option value="open">Open</option><option value="dismissed">Dismissed</option><option value="actioned">Action taken</option><option value="">All</option></select><button type="button" class="btn btn-sm" data-refresh>Refresh</button>';
+    $("#f-rp").value=state.rpStatus;$("#f-rp").onchange=function(){state.rpStatus=this.value;render(false);};
   }else if(state.tab==="messages"){
     bar.innerHTML='<label for="f-flag">Show</label><select id="f-flag"><option value="">All messages</option><option value="1">Only with contact details</option></select><button type="button" class="btn btn-sm" data-refresh>Refresh</button>';
     $("#f-flag").value=state.flagged?"1":"";$("#f-flag").onchange=function(){state.flagged=!!this.value;render(false);};
@@ -257,6 +265,7 @@ function fetchPage(){
   if(state.tab==="tests")return AAOApi.adminAssessmentList(reviewStatus()).then(function(l){return {items:l,meta:{}};});
   if(state.tab==="jobs")return AAOApi.adminJobs({status:state.jobStatus,offset:offset});
   if(state.tab==="messages")return AAOApi.adminMessages({flagged:state.flagged,offset:offset});
+  if(state.tab==="reports")return AAOApi.adminReports({status:state.rpStatus,offset:offset});
   if(state.tab==="bugs")return AAOApi.adminFeedback({status:state.fbStatus,offset:offset});
   return AAOApi.adminTalentList({status:state.talentStatus,q:state.q,offset:offset});
 }
@@ -267,7 +276,7 @@ function render(append){
   return fetchPage().then(function(r){
     if(tab!==state.tab)return;
     items=items.concat(r.items);
-    var fn={ids:reviewHtml,tests:reviewHtml,jobs:jobHtml,messages:msgHtml,assistants:talentHtml,bugs:bugHtml}[tab];
+    var fn={ids:reviewHtml,tests:reviewHtml,jobs:jobHtml,messages:msgHtml,assistants:talentHtml,reports:reportHtml,bugs:bugHtml}[tab];
     var html=r.items.map(fn).join("");
     if(!append)list.innerHTML=html||'<p class="meta">Nothing here.</p>';else list.insertAdjacentHTML("beforeend",html);
     offset+=r.items.length;
@@ -316,6 +325,17 @@ function msgHtml(m){
   return '<article class="item"><h3>'+person(m.from)+' → '+person(m.to)+flag(m.flagged)+'</h3><div class="meta">'+when(m.created_at)+'</div><p class="msg">'+E(m.message)+'</p>'+
     (m.replies||[]).map(function(r){return '<div class="app"><div>'+person(m.to)+flag(r.flagged)+'</div><div class="meta">'+when(r.created_at)+'</div><p class="msg">'+E(r.message)+'</p></div>';}).join("")+'</article>';
 }
+function reportHtml(r){
+  var t=r.target||{},isJob=t.type==="job_post",kind=isJob?"Job":"Assistant profile",what;
+  if(!t.available)what=E(kind)+' (deleted)';
+  else what=E(kind)+': <a href="./#'+(isJob?"job-":"talent-")+A(t.id)+'">'+E(t.title||"")+'</a>'+(isJob&&t.company_name?' · '+E(t.company_name):'')+(t.status?' '+badge(t.status):'');
+  return '<article class="item">'+
+    '<h3>'+E(REASON[r.reason]||r.reason)+badge(r.status)+'</h3>'+
+    '<div class="meta">'+what+'</div>'+
+    '<div class="meta">'+when(r.created_at)+' · '+(r.reported_by_signed_in_user?"From a signed-in user":"From a visitor")+'</div>'+
+    (r.details?'<p class="msg">'+E(r.details)+'</p>':'')+
+  '</article>';
+}
 function bugHtml(f){
   var from=f.account_email?E(f.account_email)+' (signed in)':(f.contact_email?E(f.contact_email):'Visitor, no email given');
   if(f.contact_name)from=E(f.contact_name)+' · '+from;
@@ -347,7 +367,7 @@ function talentHtml(t){
 /* ---------- actions ---------- */
 function onClick(e){
   var go=e.target.closest("[data-go]");
-  if(go){state.tab=go.getAttribute("data-go");if(state.tab==="messages")state.flagged=true;if(state.tab==="jobs")state.jobStatus="open";if(state.tab==="ids"||state.tab==="tests")state.review="submitted";if(state.tab==="bugs")state.fbStatus="open";loadTab();return;}
+  if(go){state.tab=go.getAttribute("data-go");if(state.tab==="messages")state.flagged=go.classList.contains("alert");if(state.tab==="reports")state.rpStatus="open";if(state.tab==="jobs")state.jobStatus="open";if(state.tab==="ids"||state.tab==="tests")state.review="submitted";if(state.tab==="bugs")state.fbStatus="open";loadTab();return;}
   if(e.target.closest("[data-refresh]")){if($("#f-q"))state.q=$("#f-q").value.trim();render(false);loadStats();return;}
   if(e.target.closest("[data-more]")){render(true);return;}
   var row=e.target.closest("[data-id]");if(!row)return;
