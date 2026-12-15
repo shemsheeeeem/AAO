@@ -99,6 +99,7 @@ footer .beta-tag{margin-left:2px;vertical-align:middle}
 .bugbar b{color:var(--gold-400);font-weight:700}
 /* While the Beta bar shows, leave room under the page so the last things on it (the Messages "Send" button, the footer links) can scroll above the bar. */
 body.has-bugbar{padding-bottom:72px}
+html:has(body.has-bugbar){scroll-padding-bottom:80px}
 .bugbar .bb-report{border:0;border-radius:999px;background:var(--gold-400);color:var(--navy-950);font:inherit;font-weight:700;padding:6px 14px;cursor:pointer}
 .bugbar .bb-close{border:0;background:transparent;color:rgba(255,255,255,.7);font-size:1.1rem;line-height:1;width:30px;height:30px;border-radius:50%;cursor:pointer}
 .bugbar .bb-close:hover,.bugbar .bb-close:focus-visible{color:#fff;background:rgba(255,255,255,.1)}
@@ -7734,7 +7735,7 @@ V.messages = function(slug){
       '<section class="app-thread">'+
         '<div class="app-thread-head"><div><h2>'+(peer?peer.name:"Select a conversation")+'</h2><p>'+(peer?peer.headline:"Frontend inbox — wire to Supabase or your API later.")+'</p></div>'+hireCtl+'</div>'+
         '<div class="app-stream" id="msg-stream"></div>'+
-        (active?'<form class="app-compose" id="msg-form"><textarea id="msg-input" placeholder="Write a message…" required maxlength="5000"></textarea><button type="submit">Send</button></form>':'')+
+        (active?'<form class="app-compose" id="msg-form"><textarea id="msg-input" aria-label="Write a message" placeholder="Write a message…" required maxlength="5000"></textarea><button type="submit">Send</button></form>':'')+
       '</section>'+
     '</div><p class="app-note" style="margin-top:14px">Stored in localStorage for now. Swap send/load to your backend when ready.</p></div></section>';
 };
@@ -7828,7 +7829,7 @@ V.messagesLive.init = function(){
       '<div class="app-split"><aside class="app-side">'+order.map(function(id){return '<a class="app-conv'+(id===cur.id?" is-on":"")+'" href="#messages-'+E(id)+'"><strong>'+groups[id].name+isNew(id,cur.id)+'</strong><span>'+groups[id].msgs.length+' sent</span></a>';}).join("")+'</aside>'+
       '<section class="app-thread"><div class="app-thread-head"><div><h2>'+cur.name+'</h2><p>Your message is saved to their inbox.</p></div></div>'+
       '<div class="app-stream" id="msg-stream">'+(cur.msgs.length?bubbles(cur.msgs,"client"):'<p class="muted">Introduce yourself and what you need help with.</p>')+'</div>'+
-      '<form class="app-compose" id="msg-form"><textarea id="msg-input" placeholder="Write a message (at least 10 characters)…" required minlength="10" maxlength="2000"></textarea><button type="submit">Send</button></form>'+
+      '<form class="app-compose" id="msg-form"><textarea id="msg-input" aria-label="Write a message" placeholder="Write a message (at least 10 characters)…" required minlength="10" maxlength="2000"></textarea><button type="submit">Send</button></form>'+
       '<div class="notice" id="msg-note" role="status"></div></section></div>'+
       '<p class="app-note" style="margin-top:14px">Messages are saved for the assistant to read when they sign in. Email notifications are not switched on yet.</p>';
     if(!document.body.contains(box))return; /* a newer render replaced this screen while the data was loading */
@@ -8147,6 +8148,13 @@ function initBugBar(){
     '<button type="button" class="bb-report">Report</button><button type="button" class="bb-close" aria-label="Hide this bar">✕</button>';
   document.body.appendChild(bar);
   document.body.classList.add("has-bugbar");
+  /* Phones: tapping the message box scrolls only the box into view, so its Send button could sit under this bar. Bring Send into view too. */
+  document.addEventListener("focusin",function(e){
+    var t=e.target;if(!t||t.id!=="msg-input"||!document.body.classList.contains("has-bugbar"))return;
+    var send=t.form&&t.form.querySelector("button[type=submit]");
+    var bar=document.getElementById("bugbar");
+    if(send&&bar)setTimeout(function(){var gap=send.getBoundingClientRect().bottom-(bar.getBoundingClientRect().top-8);if(gap>0)window.scrollBy(0,gap);},300);
+  });
   bar.querySelector(".bb-report").addEventListener("click",openBugReport);
   bar.querySelector(".bb-close").addEventListener("click",function(){bar.remove();document.body.classList.remove("has-bugbar");try{localStorage.setItem(BUGBAR_KEY,"1");}catch(e){}});
 }
