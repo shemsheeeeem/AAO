@@ -4183,7 +4183,9 @@ function jobRow(j,i){
   if(body.length>220)body=body.slice(0,217).replace(/\s+\S*$/,"")+"…";
   var props=["Less than 5","5 to 10","10 to 15","15 to 20","20 to 50"][idx%5];
   var posted=["Posted today","Posted yesterday","Posted 2 days ago","Posted 3 days ago","Posted last week"][idx%5];
-  return '<a class="jrow" href="#job-'+j.id+'"><span class="jrow-title">'+j.title+'</span><div class="jrow-pay">'+jobPayLine(j)+'</div><p class="jrow-body">'+body+'</p><div class="tags">'+tag(j.cat)+(j.skills||[]).slice(0,4).map(function(s){return tag(s);}).join("")+'</div><div class="jrow-foot"><span>'+posted+'</span><span>Proposals: '+props+'</span><span>'+j.loc+'</span><span>'+j.company+'</span></div></a>';
+  /* Live mode: only real facts. The date is the job's own; the number of proposals is not public, so it is not shown. */
+  var facts=API_ON?(agoLabel(j.created)?'<span>'+agoLabel(j.created)+'</span>':''):'<span>'+posted+'</span><span>Proposals: '+props+'</span>';
+  return '<a class="jrow" href="#job-'+j.id+'"><span class="jrow-title">'+j.title+'</span><div class="jrow-pay">'+jobPayLine(j)+'</div><p class="jrow-body">'+body+'</p><div class="tags">'+tag(j.cat)+(j.skills||[]).slice(0,4).map(function(s){return tag(s);}).join("")+'</div><div class="jrow-foot">'+facts+'<span>'+j.loc+'</span><span>'+j.company+'</span></div></a>';
 }
 function jobsFilterOpts(name, items, current){
   return '<div class="jobs-opts">'+items.map(function(it){
