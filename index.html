@@ -8259,8 +8259,8 @@ function render(){
   window.scrollTo(0,0);
   if(window.aaoSyncScroll)window.aaoSyncScroll();
 }
-/* New-message alerts (decision 93): a count on Messages, "New" on conversations and a short notice; checked about every 30 seconds
-   while the page is open. Old API without alerts: every call fails quietly and nothing is shown. */
+/* New-message alerts (decision 93): a count on Messages, "New" on conversations and a short notice; checked every 5 seconds on the
+   Messages page, every 30 seconds elsewhere, and at once when the window gets focus again. Old API without alerts: every call fails quietly and nothing is shown. */
 var msgAlerts={total:0,threads:[],ready:false,user:"",busy:false,last:0};
 function msgAlertsReset(user){msgAlerts={total:0,threads:[],ready:false,user:user||"",busy:false,last:0};}
 function msgAlertsSet(d){msgAlerts.total=d&&d.total||0;msgAlerts.threads=d&&d.threads||[];msgAlerts.ready=true;msgAlertsPaint();}
@@ -8307,7 +8307,8 @@ function msgAlertsCheck(force){
   if(!API_ON||!u||(u.role!=="va"&&u.role!=="client")){if(msgAlerts.user||msgAlerts.total){msgAlertsReset("");msgAlertsPaint();}return;}
   if(u.email!==msgAlerts.user){msgAlertsReset(u.email);msgAlertsPaint();}
   if(msgAlerts.busy||document.visibilityState==="hidden")return;
-  if(!force&&Date.now()-msgAlerts.last<25000)return;
+  var r=currentRoute(),onMsgs=r==="messages"||r.indexOf("messages-")===0;
+  if(!force&&Date.now()-msgAlerts.last<(onMsgs?4500:25000))return;
   msgAlerts.busy=true;msgAlerts.last=Date.now();
   var wasReady=msgAlerts.ready,before=wasReady&&msgAlerts.threads[0]?msgAlerts.threads[0].last_at:"";
   AAOApi.unreadMessages().then(function(d){
@@ -8321,8 +8322,11 @@ function msgAlertsCheck(force){
     else msgAlertsNotice(u);
   }).catch(function(){}).then(function(){msgAlerts.busy=false;});
 }
-setInterval(function(){msgAlertsCheck(false);},30000);
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")msgAlertsCheck(false);});
+setInterval(function(){msgAlertsCheck(false);},5000);
+/* Coming back to the window or tab: check now (at most once every 3 seconds). */
+function msgAlertsWake(){if(document.visibilityState!=="hidden"&&Date.now()-msgAlerts.last>3000)msgAlertsCheck(true);}
+document.addEventListener("visibilitychange",msgAlertsWake);
+window.addEventListener("focus",msgAlertsWake);
 var menuBtn=$("#menuBtn"),nav=$("#nav");
 function setMenuIcon(open){menuBtn.innerHTML=icon(open?"close":"menu");menuBtn.setAttribute("aria-expanded",open?"true":"false");menuBtn.setAttribute("aria-label",open?"Close menu":"Open menu");}
 function closeMenu(){nav.classList.remove("open");setMenuIcon(false);}
