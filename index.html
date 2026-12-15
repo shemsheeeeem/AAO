@@ -1600,6 +1600,18 @@ details.fold>summary:focus{outline:none}
 .retry-btn:hover{text-decoration:underline}.retry-btn:disabled{opacity:.6;cursor:default}
 .contact-warn{display:block;margin:6px 0 0;padding:8px 12px;border-radius:8px;background:#FFF1F1;border:1px solid #E9A3A3;color:#8A1C1C;font:500 .88rem/1.45 var(--body)}
 .contact-warn[hidden]{display:none}
+.pj-tpl{padding:14px 16px;border:1px dashed rgba(141,180,234,.45);border-radius:12px}
+.pj-tpl-h{margin:0 0 10px;font-weight:700}.pj-tpl-h span{font-weight:400;opacity:.8}
+.pj-tpl-list{display:flex;flex-wrap:wrap;gap:8px}.pj-tpl-list .btn{min-height:44px;padding:8px 14px;font-size:.88rem}
+.pj-preview{border:1px solid #DAE1EE;border-radius:14px;padding:18px 20px;background:#fff;color:#0B1A33;scroll-margin-top:100px;overflow-wrap:anywhere}
+.pj-preview:focus{outline:none}
+.pj-preview h2{margin:4px 0 6px;font-size:1.35rem;color:#0B1A33}
+.pj-prev-label{margin:0;font-size:.8rem;font-weight:700;color:#7A5A12}
+.pj-prev-meta{margin:0 0 10px;color:#51617C;font-size:.92rem}
+.pj-prev-body p{margin:10px 0 0}
+.pj-preview .app-actions{margin-top:18px}
+#app .pj-preview .btn-line{color:#0B1A33;border-color:#8FA0BA}
+.pj-tpl[hidden],.pj-preview[hidden],#pj-prev-btn[hidden]{display:none}
 .app-compose+.contact-warn{margin:0 14px 12px}
 /* Phones: bigger tap areas (44px) for small buttons and links. Desk rows keep their height: the extra space overlaps the row padding. */
 @media (max-width:760px){
@@ -6538,7 +6550,7 @@ V.dashboardLive.init = function(){
         var n=j.application_count||0;
         var st=(j.status==="open"?(j.expires_at?"Open · expires "+when(j.expires_at):"Open"):(j.status==="closed"?"Closed":(j.status==="expired"?"Expired · reopen to list it again":"Hidden by an administrator")))+" · "+n+(n===1?" applicant":" applicants");
         var left=j.status==="open"?'<a class="dash-person" href="#job-'+E(j.id)+'"><strong>'+E(j.title)+'</strong><span>'+E(st)+'</span></a>':'<div><strong>'+E(j.title)+'</strong><span>'+E(st)+'</span></div>';
-        var ctl=(n?'<button type="button" class="dash-act" data-job-act="applicants" data-job-id="'+E(j.id)+'">Applicants</button> ':"")+(j.status==="hidden"?"":'<a class="dash-act" href="#edit-job-'+E(j.id)+'">Edit</a> ')+(j.status==="open"?'<button type="button" class="dash-act" data-job-act="close" data-job-id="'+E(j.id)+'">Close</button>':(j.status==="closed"||j.status==="expired"?'<button type="button" class="dash-act" data-job-act="reopen" data-job-id="'+E(j.id)+'">Reopen</button>':""));
+        var ctl=(n?'<button type="button" class="dash-act" data-job-act="applicants" data-job-id="'+E(j.id)+'">Applicants</button> ':"")+(j.status==="hidden"?"":'<a class="dash-act" href="#edit-job-'+E(j.id)+'">Edit</a> <button type="button" class="dash-act" data-job-act="duplicate" data-job-id="'+E(j.id)+'">Duplicate</button> ')+(j.status==="open"?'<button type="button" class="dash-act" data-job-act="close" data-job-id="'+E(j.id)+'">Close</button>':(j.status==="closed"||j.status==="expired"?'<button type="button" class="dash-act" data-job-act="reopen" data-job-id="'+E(j.id)+'">Reopen</button>':""));
         return '<div class="dash-row">'+left+'<span>'+ctl+'</span></div><div class="dash-note" data-apps-for="'+E(j.id)+'" hidden></div>';
       }).join("");
     }).catch(function(err){if(document.body.contains(box)){box.innerHTML='<p class="dash-note"></p>';loadFailed(box.firstChild,"We could not load your jobs. "+E(err.message),paint);}});
@@ -6550,6 +6562,7 @@ V.dashboardLive.init = function(){
     if(!btn||btn.disabled)return;
     btn.disabled=true;
     var act=btn.getAttribute("data-job-act"),id=btn.getAttribute("data-job-id");
+    if(act==="duplicate"){pjCopy=id;go("post-job");return;}
     if(act==="applicants"){
       /* Show or hide the applicants of this job under its row (name and headline from the public profile, plus what they sent). */
       var panel=box.querySelector('[data-apps-for="'+id+'"]');
@@ -7658,6 +7671,55 @@ V.vaSettings.init = function(){
     syncAuthNav();
   });
 };
+/* Job templates (Shem, Dec 2026): a starting point per common role. Text in [brackets] is for the client to fill in. */
+var JOB_TEMPLATES=[
+  {name:"Executive assistant",title:"Part-time executive assistant",cat:"Admin",avail:"Part-time",skills:"Calendar management, Inbox management, Travel booking, Google Workspace",
+   body:"I need an executive assistant to keep my week organized so I can focus on [your main work].\n\nWhat you will do:\n- Sort my inbox each morning and flag what needs me\n- Manage my calendar and book meetings without clashes\n- Book travel and keep a short weekly summary of open tasks\n\nHours: about [20] hours a week, overlapping with [my timezone] mornings.\nTools: [Gmail, Google Calendar, Notion].\nIn the first 30 days: a clean inbox every day and no double-booked meetings."},
+  {name:"Social media manager",title:"Social media manager",cat:"Marketing",avail:"Part-time",skills:"Content calendar, Canva, Instagram, Facebook, Captions",
+   body:"I need someone to run our social media for [business name], a [type of business].\n\nWhat you will do:\n- Plan a monthly content calendar\n- Design posts in Canva and write the captions\n- Schedule [3] posts a week on [Instagram and Facebook] and reply to comments\n\nHours: about [10] hours a week.\nIn the first 30 days: a full month of posts planned and scheduled, in our brand style."},
+  {name:"Bookkeeper",title:"Bookkeeper for a small business",cat:"Finance & accounting",avail:"Part-time",skills:"Bookkeeping, QuickBooks, Bank reconciliation, Invoicing",
+   body:"I need a bookkeeper to keep our books clean and up to date.\n\nWhat you will do:\n- Record income and expenses each week in [QuickBooks / Xero]\n- Reconcile [2] bank accounts every month\n- Send invoices and follow up on late payments\n- Prepare a simple monthly profit and loss summary\n\nHours: about [8] hours a week.\nIn the first 30 days: last month reconciled and all open invoices followed up."},
+  {name:"Customer support",title:"Customer support assistant",cat:"Customer support",avail:"Full-time",skills:"Email support, Live chat, Zendesk, Order tracking",
+   body:"I need a friendly customer support assistant for [business name], an online store.\n\nWhat you will do:\n- Answer customer emails and chats within [2] hours\n- Handle order questions, returns and refunds following our policy\n- Log common questions so we can improve our help pages\n\nHours: [40] hours a week, covering [US / UK / AU] business hours.\nTools: [Shopify, Gorgias / Zendesk].\nIn the first 30 days: replies on time every day and a list of the top 10 customer questions."},
+  {name:"Content writer",title:"Blog and newsletter writer",cat:"Writing",avail:"Project-based",skills:"Blog writing, SEO, Newsletters, Editing",
+   body:"I need a writer for our blog and email newsletter.\n\nWhat you will do:\n- Write [4] blog posts a month of about [1,000] words, based on our topic list\n- Write one email newsletter a week\n- Follow simple SEO steps: keywords, headings, meta descriptions\n\nOur readers are [who they are]. Our tone is [friendly and practical].\nIn the first 30 days: 4 published posts and 4 newsletters sent."},
+  {name:"Graphic designer",title:"Graphic designer for marketing materials",cat:"Design",avail:"Project-based",skills:"Canva, Adobe Illustrator, Social media graphics, Brand design",
+   body:"I need a designer for our marketing materials.\n\nWhat you will do:\n- Design social media graphics and ads in our brand style\n- Create [flyers, slide decks, simple brochures]\n- Keep a tidy library of templates we can reuse\n\nTools: [Canva / Adobe Illustrator].\nIn the first 30 days: a set of [10] reusable templates and [8] finished graphics."},
+  {name:"Video editor",title:"Short-form video editor",cat:"Video",avail:"Part-time",skills:"Video editing, CapCut, Premiere Pro, Subtitles",
+   body:"I need a video editor for short videos for [Instagram Reels / TikTok / YouTube Shorts].\n\nWhat you will do:\n- Edit [3] short videos a week from footage I send\n- Add subtitles, music and simple motion text\n- Export in the right sizes for each platform\n\nTools: [CapCut / Premiere Pro].\nIn the first 30 days: 12 finished videos with a consistent style."},
+  {name:"Lead generation",title:"Lead generation assistant",cat:"Marketing",avail:"Part-time",skills:"Lead research, LinkedIn, CRM, Google Sheets",
+   body:"I need an assistant to find and organize new leads for [business name].\n\nWhat you will do:\n- Research [50] new leads a week that match our ideal customer: [who they are]\n- Add them to our CRM with clean, checked details\n- Keep a weekly report of leads found and contacted\n\nHours: about [15] hours a week.\nTools: [LinkedIn, HubSpot / Google Sheets].\nIn the first 30 days: 200 checked leads in the CRM."}
+];
+/* Live mode: the id of the job to copy into the next Post a job form (Duplicate on the client desk; used once). */
+var pjCopy=null;
+/* Put a job's text into the form. The input events let the contact warning and the preview follow. */
+function jobFormFill(o){
+  [["title",o.title],["body",o.body],["cat",o.category],["avail",o.availability],["skills",o.skills]].forEach(function(x){
+    var el=$("#pj-"+x[0]);el.value=x[1];el.dispatchEvent(new Event("input",{bubbles:true}));
+  });
+}
+/* Preview on the Post a job and Edit job forms: how the text will read. It closes as soon as something changes. */
+function bindJobPreview(form,note){
+  var box=$("#pj-preview"),btn=$("#pj-prev-btn"),send=form.querySelector('button[type="submit"]');
+  btn.addEventListener("click",function(){
+    var t=$("#pj-title").value.trim(),b=$("#pj-body").value.trim();
+    if(t.length<6||b.length<20){note.classList.add("show");note.innerHTML="<strong>Add more detail.</strong>Use a clear title and describe the work.";return;}
+    var sk=$("#pj-skills").value.split(",").map(function(x){return x.trim();}).filter(Boolean).slice(0,15);
+    box.innerHTML='<p class="pj-prev-label">Preview</p><h2>'+escHtml(t)+'</h2><p class="pj-prev-meta">'+escHtml($("#pj-cat").value)+' · '+escHtml($("#pj-avail").value)+'</p>'+
+      (sk.length?'<div class="tags">'+sk.map(function(x){return tag(escHtml(x));}).join("")+'</div>':"")+
+      '<div class="pj-prev-body">'+b.split(/\n{2,}/).map(function(p){return '<p>'+escHtml(p).replace(/\n/g,"<br>")+'</p>';}).join("")+'</div>'+
+      '<div class="app-actions"><button class="btn btn-gold" type="button" data-prev="send">'+escHtml(send.textContent)+'</button><button class="btn btn-line" type="button" data-prev="back">Keep editing</button></div>';
+    box.hidden=false;box.focus({preventScroll:true});
+    box.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+  });
+  box.addEventListener("click",function(e){
+    var b=e.target.closest("[data-prev]");if(!b)return;
+    box.hidden=true;
+    if(b.getAttribute("data-prev")==="send")send.click();else $("#pj-title").focus();
+  });
+  form.addEventListener("input",function(){box.hidden=true;});
+  form.addEventListener("submit",function(){box.hidden=true;});
+}
 V.postJob = function(editId){
   var u=getDemoUser();
   if(!u)return V.login();
@@ -7665,6 +7727,8 @@ V.postJob = function(editId){
     '<a class="app-crumb" href="#dashboard">← Back to client desk</a>'+
     '<div class="app-card"><h1>'+(editId?"Edit job":"Post a job")+'</h1>'+(editId?'<div id="pj-load" class="app-note" role="status">Loading…</div>':'<p class="lede">'+(API_ON?"Describe the role. Your job goes live as soon as you post it and stays open until you close it.":"Describe the role. Saved locally for now — hook this form to your API when the backend is ready.")+'</p>')+
     '<form class="app-form" id="pjf" novalidate'+(editId?' data-edit="'+escAttr(editId)+'" hidden':'')+'>'+
+      (editId?'':'<div class="pj-tpl" id="pj-tpl"><p class="pj-tpl-h">Start from a template <span>(you can change everything)</span></p><div class="pj-tpl-list">'+
+        JOB_TEMPLATES.map(function(t,i){return '<button type="button" class="btn btn-line" data-tpl="'+i+'">'+t.name+'</button>';}).join("")+'</div></div>')+
       '<label class="field">Job title<input type="text" id="pj-title" required placeholder="Part-time executive assistant" maxlength="120"></label>'+
       '<label class="field">What do you need help with?<textarea id="pj-body" required placeholder="Hours, tools, and the outcomes you want in the first 30 days"></textarea></label>'+
       '<div class="two">'+
@@ -7672,7 +7736,8 @@ V.postJob = function(editId){
         '<label class="field">Availability needed<select id="pj-avail"><option>Part-time</option><option>Full-time</option><option>Project-based</option></select></label>'+
       '</div>'+
       '<label class="field">Skills (comma separated)<input type="text" id="pj-skills" placeholder="Calendar, email, Notion"></label>'+
-      '<div class="app-actions"><button class="btn btn-gold" type="submit">Save job draft</button><a class="btn btn-line" href="#dashboard">Cancel</a></div>'+
+      '<div class="pj-preview" id="pj-preview" tabindex="-1" hidden></div>'+
+      '<div class="app-actions"><button class="btn btn-gold" type="submit">Save job draft</button><button class="btn btn-line" type="button" id="pj-prev-btn">Preview</button><a class="btn btn-line" href="#dashboard">Cancel</a></div>'+
       (API_ON?'':'<p class="app-note">Frontend only. Replace the submit handler with your backend endpoint later.</p>')+
       '<div class="notice" id="pj-note" role="status"></div>'+
     '</form></div></div></section>';
@@ -7682,6 +7747,7 @@ function editJobInit(form,note){
   var id=form.getAttribute("data-edit"),E=AAOApi.esc,load=$("#pj-load"),btn=form.querySelector('button[type="submit"]'),before=null,saving=false;
   function row(){return {title:$("#pj-title").value.trim(),body:$("#pj-body").value.trim(),category:$("#pj-cat").value,availability:$("#pj-avail").value,skills:$("#pj-skills").value.trim()};}
   btn.textContent="Save changes";
+  bindJobPreview(form,note);
   (function start(){
     load.textContent="Loading…";
     AAOApi.ownJob(id).then(function(j){
@@ -7721,6 +7787,28 @@ V.postJob.init = function(){
   if(API_ON){
     if(pjBtn)pjBtn.textContent="Post job";
   }
+  bindJobPreview(form,note);
+  var tplBox=$("#pj-tpl"),copyId=pjCopy;pjCopy=null;
+  tplBox.addEventListener("click",function(e){
+    var b=e.target.closest("[data-tpl]"),t=b&&JOB_TEMPLATES[+b.getAttribute("data-tpl")];
+    if(!t||pjSending||pjPosted)return;
+    if(($("#pj-title").value.trim()||$("#pj-body").value.trim())&&!window.confirm("Replace what you have written with the "+t.name+" template?"))return;
+    jobFormFill({title:t.title,body:t.body,category:t.cat,availability:t.avail,skills:t.skills});
+    note.classList.add("show");note.innerHTML="<strong>Template added.</strong>Replace the parts in [brackets] with your details, then post.";
+    $("#pj-body").focus();
+  });
+  if(API_ON&&copyId){
+    note.classList.add("show");
+    (function copy(){
+      note.textContent="Loading…";
+      AAOApi.ownJob(copyId).then(function(j){
+        if(!document.body.contains(form))return;
+        jobFormFill(j);note.innerHTML="<strong>Copied from an earlier job.</strong>Change anything, then post it as a new job.";
+      }).catch(function(err){if(document.body.contains(form))loadFailed(note,"<strong>We could not load this job.</strong>"+AAOApi.esc(err.message),copy);});
+    })();
+  }
+  /* Template parts left in [brackets]: say so once for this text; pressing the button again posts it as it is. */
+  var bracketsOk="";
   if(drafts.length){
     var last=drafts[drafts.length-1];
     $("#pj-title").value=last.title||"";
@@ -7735,6 +7823,7 @@ V.postJob.init = function(){
     var body=$("#pj-body").value.trim();
     note.classList.add("show");
     if(title.length<6||body.length<20){note.innerHTML="<strong>Add more detail.</strong>Use a clear title and describe the work.";return;}
+    if(!pjSending&&!pjPosted&&/\[[^\]\n]{1,40}\]/.test(title+" "+body)&&bracketsOk!==title+"\n"+body){bracketsOk=title+"\n"+body;note.innerHTML="<strong>Some template parts still need your details.</strong>Replace the text in [brackets], or press the button again to post as it is.";return;}
     if(API_ON){
       if(pjSending||pjPosted)return;
       /* Live mode: publish through the backend (the job goes live immediately and stays open until the client closes it). */
@@ -7743,7 +7832,7 @@ V.postJob.init = function(){
       pjSending=true;if(pjBtn)pjBtn.disabled=true;
       var liveRow={title:title,body:body,category:$("#pj-cat").value,availability:$("#pj-avail").value,skills:$("#pj-skills").value};
       AAOApi.postJob(u,liveRow).then(function(job){
-        pjSending=false;pjPosted=true;
+        pjSending=false;pjPosted=true;tplBox.hidden=true;$("#pj-prev-btn").hidden=true;
         return reloadCatalog().then(function(){if(!JOBS.some(function(x){return x.id===job.id;}))JOBS.unshift(AAOApi.jobFromOwn(job));note.innerHTML="<strong>Your job is live.</strong>It stays open until you close it, for example once you hire someone. <a href='#job-"+AAOApi.esc(job.id)+"'>View the posting</a> or <a href='#dashboard'>go back to your desk</a>.";});
       }).catch(function(err){
         if(pjPosted){note.innerHTML="<strong>Your job is live.</strong> <a href='#dashboard'>Back to desk</a>";return;} /* posted; only the list refresh failed */
