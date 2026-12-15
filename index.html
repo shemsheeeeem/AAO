@@ -1643,7 +1643,12 @@ details.fold>summary:focus{outline:none}
 .msg-toast a strong{color:var(--gold-400)}
 .msg-toast button{background:none;border:0;color:#fff;font-size:22px;line-height:1;width:36px;height:36px;cursor:pointer;flex:none}
 .app-conv span{display:block;margin-top:3px;color:#A8B9D6;font-size:.88rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.app-stream{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}
+.app-stream{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:18px;display:flex;flex-direction:column;gap:10px}
+/* The conversation fits the screen: only the messages scroll, so the message box and Send stay in view. */
+.app-split{--thread-h:min(680px,calc(100dvh - var(--header-h,72px) - 40px))}
+body.has-bugbar .app-split{--thread-h:min(680px,calc(100dvh - var(--header-h,72px) - 110px))}
+.app-thread{height:var(--thread-h);min-height:340px}
+.app-side{max-height:var(--thread-h);overflow-y:auto}
 .app-bubble{max-width:80%;padding:10px 12px;border-radius:14px;font-size:.95rem;line-height:1.45;white-space:pre-wrap}
 .app-bubble.me{align-self:flex-end;background:#1B4B91;color:#fff}
 .app-bubble.them{align-self:flex-start;background:#12294F;border:1px solid rgba(255,255,255,.08)}
@@ -1657,7 +1662,10 @@ details.fold>summary:focus{outline:none}
   .app-side-head{display:none}
   .app-conv{flex:0 0 auto;min-width:148px;max-width:70vw;border-bottom:0;border-right:1px solid rgba(255,255,255,.08);scroll-snap-align:start;padding:12px 14px}
   .app-conv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .app-thread{min-height:min(62dvh,560px)}
+  .app-thread{height:calc(100dvh - var(--header-h,72px) - 24px);min-height:340px}
+  body.has-bugbar .app-thread{height:calc(100dvh - var(--header-h,72px) - 96px)}
+  .app-side{max-height:none;overflow-y:hidden}
+  .app-side>.app-conv:only-of-type{flex:1 1 auto;max-width:none;border-right:0}
   .app-thread-head{flex-wrap:wrap}
   .app-compose{grid-template-columns:1fr;gap:8px}
   .app-compose button{min-height:48px;width:100%}
@@ -7763,9 +7771,18 @@ V.messagesLive.init = function(){
   V.messagesLive.reload=function(){
     if(!document.body.contains(box)){V.messagesLive.reload=null;return;}
     var inp=box.querySelector("#msg-input"),draft=inp?inp.value:"",focus=inp&&document.activeElement===inp;
-    load(function(){var i=box.querySelector("#msg-input");if(i&&draft){i.value=draft;}if(i&&focus)i.focus();});
+    var st=box.querySelector("#msg-stream"),top=st?st.scrollTop:0,atEnd=!st||st.scrollTop+st.clientHeight>=st.scrollHeight-40;
+    load(function(){var i=box.querySelector("#msg-input");if(i&&draft){i.value=draft;}if(i&&focus)i.focus({preventScroll:true});var s2=box.querySelector("#msg-stream");if(s2&&!atEnd)s2.scrollTop=top;});
   };
-  load();
+  load(fitScreen);
+  /* On opening, show the whole conversation box, with the message box and Send, without scrolling to find them. */
+  function fitScreen(){
+    var t=box.querySelector(".app-thread");if(!t)return;
+    if(t.getBoundingClientRect().bottom<=window.innerHeight-(document.getElementById("bugbar")?80:12))return;
+    var head=document.querySelector(".site-header"),hh=head?head.offsetHeight:72;
+    var y=window.scrollY+t.getBoundingClientRect().top-Math.max(hh,0)-20;
+    if(y>0)window.scrollTo(0,y);
+  }
   function load(after){
   function fail(err){box.innerHTML='<h1>Messages</h1><div class="notice show" role="status"><strong>We could not load your messages.</strong>'+E(err&&err.message||"Please try again.")+'</div>';}
   /* One conversation, oldest first: the client's messages and the assistant's replies to each. mine = which side is looking. */
