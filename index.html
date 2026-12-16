@@ -6201,7 +6201,23 @@ V.join.init = function(){
       setNote(note,"<strong>Creating your account…</strong>",false);
       AAOApi.signUp({email:$("#je").value.trim(),password:jpw,name:$("#jn").value.trim(),role:v==="post"?"client":"va",business:v==="post"?($("#jorg").value||"").trim():""}).then(function(r){
         if(v==="find")saveSignupAnswers($("#je").value.trim(),{skills:($("#jskills").value||"").trim(),availability:($("#javail").value||"").trim()});
-        if(r.needsConfirmation){setNote(note,"<strong>Check your email.</strong>We sent a confirmation link to "+AAOApi.esc($("#je").value.trim())+". Open it to finish creating your account, then log in. If it doesn’t arrive, use “Resend confirmation email” on the log in page instead of signing up again.",false);return;}
+        if(r.needsConfirmation){
+          /* An address that already has a confirmed account gets no email, and the login provider does not say so (nobody can find out who has an account).
+             So the same help is shown to everyone. */
+          var sentTo=$("#je").value.trim();
+          setNote(note,"<strong>Check your email.</strong>We sent a confirmation link to "+AAOApi.esc(sentTo)+". Open it to finish creating your account, then log in. If it doesn’t arrive, use “Resend confirmation email” below instead of signing up again."+
+            '<p style="margin:10px 0 0">Already have an account with this email? No new link is sent. <a href="#login">Log in</a> or <a href="#forgot-password">reset your password</a>.</p>'+
+            '<p style="margin:10px 0 0"><button type="button" class="btn btn-line btn-sm" id="jresend">Resend confirmation email</button></p><p id="jresend-note" style="margin:10px 0 0" hidden></p>',false);
+          var rs=$("#jresend"),rn=$("#jresend-note");
+          rs.addEventListener("click",function(){
+            if(rs.disabled)return;
+            rs.disabled=true;rs.textContent="Sending…";rn.hidden=true;
+            function done(text){rs.disabled=false;rs.textContent="Resend confirmation email";rn.hidden=false;rn.textContent=text;}
+            AAOApi.resendConfirmation(sentTo).then(function(){done("Check your email. Open the newest email from Amazing Assistants Online, click its button once, then log in.");})
+              .catch(function(e2){done("We could not send it. "+e2.message);});
+          });
+          return;
+        }
         return AAOApi.currentUser().then(function(u){if(u){setDemoUser(u);return AAOApi.refreshMine(u).then(function(){go("dashboard");});}else{go("login");}});
       }).catch(function(err){if(jbtn)jbtn.disabled=false;setNote(note,"<strong>We could not create your account.</strong>"+AAOApi.esc(err.message),true);});
       return;
