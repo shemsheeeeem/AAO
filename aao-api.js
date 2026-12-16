@@ -530,6 +530,26 @@
     mine = { kind: "employer", data: r.data };
   }
 
+  /* The client's own business record as saved now, or null when there is none yet. */
+  async function ownEmployer() {
+    try {
+      var r = await call("GET", "/me/employer-profile", undefined, { auth: true });
+      return r.data;
+    } catch (e) {
+      if (e.status === 404) return null;
+      throw e;
+    }
+  }
+  /* Changes only the business name. The API clears contact_name and website when they are left out, so the saved values
+     are read first and sent back; if they cannot be read, nothing is saved. */
+  async function saveBusinessName(u, name) {
+    var now = await ownEmployer();
+    var body = now ? { company_name: name, contact_name: now.contact_name, website: now.website }
+      : { company_name: name, contact_name: ((u && u.name) || "").slice(0, 80) || null };
+    var r = await call("PUT", "/me/employer-profile", body, { auth: true });
+    mine = { kind: "employer", data: r.data };
+  }
+
   async function postJob(u, row) {
     await ensureEmployerProfile(u);
     var amount = parseFloat(row.amount);
@@ -925,6 +945,7 @@
 
   window.AAOApi = {
     applyToJob: applyToJob, myApplications: myApplications, withdrawApplication: withdrawApplication, jobApplicants: jobApplicants,
+    ownEmployer: ownEmployer, saveBusinessName: saveBusinessName,
     myJobs: myJobs, ownJob: ownJob, updateJob: updateJob, closeJob: closeJob, reopenJob: reopenJob,
     report: report,
     turnstileSiteKey: function () { return cfg.turnstileSiteKey || ""; },
