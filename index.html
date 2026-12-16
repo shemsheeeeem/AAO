@@ -6116,7 +6116,7 @@ V.join = function(){
         '<div class="login-brand-copy"><h2 class="login-brand-name" id="auth-h">Let’s get you started.</h2><p class="login-brand-sub" id="auth-p">Choose whether you’re looking for work or hiring help, then tell us a little about you.</p></div>'+
       '</aside>'+
       '<div class="login-body">'+
-        '<div><h1>Create an account</h1><p class="login-sub">'+(API_ON?"Free to join. New clients get 3 months of free membership: message, interview and hire at no cost.":"Free to join. Membership unlocks messaging and hiring.")+'</p></div>'+
+        '<div><h1>Create an account</h1><p class="login-sub" id="jsub">'+(API_ON?"Free to join. New clients get 3 months of free membership: message, interview and hire at no cost.":"Free to join. Membership unlocks messaging and hiring.")+'</p></div>'+
         (API_ON?'':'<button class="login-google" type="button" id="jgoogle">'+GOOGLE_BTN_SVG+'Continue with Google</button><div class="login-or" aria-hidden="true">or</div>')+
         '<form class="form" id="jf2" novalidate>'+
           '<fieldset class="roles"><legend>What are you here to do?</legend>'+
@@ -6156,8 +6156,11 @@ V.join.init = function(){
     var el=form.querySelector('input[name="jintent"]:checked');
     return el?el.value:"";
   }
+  /* Live mode: the free membership is for clients, so a virtual assistant reads a different line here. */
+  var jsub=$("#jsub"),jsubClient=jsub?jsub.textContent:"";
   function syncIntent(){
     var v=intent();
+    if(API_ON&&jsub)jsub.textContent=v==="find"?"Free for virtual assistants. Create your profile and apply for jobs.":jsubClient;
     findPath.hidden=v!=="find";
     postPath.hidden=v!=="post";
     if(v&&copy[v]){sideH.textContent=copy[v][0];sideP.textContent=copy[v][1];}
@@ -6564,7 +6567,7 @@ V.dashboardLive = function(){
     var has=AAOApi.hasTalentProfile();
     return '<section class="dash"><div class="wrap">'+
       '<div class="dash-head"><div><div class="dash-badge"><em>VA desk</em></div><h1>Welcome back, '+first+'.</h1><p>'+(has?"Your profile is live. Keep it current so clients can find you.":"Create your profile so clients can find you.")+'</p></div>'+
-      '<div class="dash-actions"><a class="btn btn-navy" href="#jobs">Browse openings</a><a class="btn btn-line" href="#va-profile">'+(has?"Edit profile":"Create profile")+'</a><a class="btn btn-line" href="#messages">Inquiries</a><a class="btn btn-line" href="#logout">Log out</a></div></div>'+
+      '<div class="dash-actions"><a class="btn btn-navy" href="#jobs">Browse openings</a><a class="btn btn-line" href="#va-profile">'+(has?"Edit profile":"Create profile")+'</a><a class="btn btn-line" href="#messages">Messages</a></div></div>'+
       '<div class="dash-toast" id="dtoast" role="status"></div>'+testsPromptSlot("desk")+
       '<div class="dash-stats"><div class="dash-stat"><strong>'+(has?"Live":"Not yet")+'</strong><span>Your profile</span></div><div class="dash-stat"><strong id="dl-count">…</strong><span>Inquiries received</span></div></div>'+
       '<div class="dash-panels"><div class="dash-panel"><h2>Next steps</h2>'+dashRows([
@@ -8110,7 +8113,7 @@ V.messagesLive.init = function(){
   if(u.role==="va"){
     withUnread(AAOApi.receivedInquiries()).then(function(list){
       if(!document.body.contains(box))return;
-      var head='<h1>Inquiries</h1><p class="lede">Clients who contacted you through your profile.</p>';
+      var head='<h1>Messages</h1><p class="lede">Clients who contacted you through your profile.</p>';
       if(!list.length){box.innerHTML=head+'<p class="muted">No inquiries yet. Complete your profile so clients can find you.</p>';return;}
       var threads={},ids=[];
       list.forEach(function(i){ /* newest first, so a conversation sits where its newest client message is */
