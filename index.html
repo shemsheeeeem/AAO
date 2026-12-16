@@ -3245,7 +3245,7 @@ var CONTACT_INFO_MSG="For your safety, contact details and links aren’t allowe
 /* Live mode: say so while the person is still typing, in the text boxes the backend checks (it refuses these when they are saved or sent). */
 (function(){
   if(!API_ON)return;
-  var FIELDS='#vpf input[type="text"]:not([role="combobox"]):not(#vp-video),#vpf textarea,#jap-letter,#msg-input,#pj-title,#pj-body,#pj-skills';
+  var FIELDS='#vpf input[type="text"]:not([role="combobox"]):not(#vp-video),#vpf textarea,#jap-letter,#msg-input,#pj-title,#pj-body,#pj-skills,#bd-name';
   var n=0;
   function check(el){
     if(!document.body.contains(el))return;
@@ -6543,7 +6543,7 @@ V.dashboardLive = function(){
     :(freeOver?'<div class="dash-free over" role="status"><strong>Your 3 free months ended on '+E(freeEnd)+'.</strong><span>Choose a membership to keep messaging, interviewing and hiring. Browsing and posting jobs stay free. <a href="#membership">See membership</a></span></div>':'');
   return '<section class="dash"><div class="wrap">'+
     '<div class="dash-head"><div><div class="dash-badge"><em>Client desk</em></div><h1>Welcome back, '+first+'.</h1><p>'+(freeOn?"Your free membership is on. Message assistants and hire when you’re ready.":(memOn?"Membership is active. Message assistants and hire when you’re ready.":"Browse is free. Unlock membership to message, interview, and hire."))+'</p></div>'+
-    '<div class="dash-actions"><a class="btn '+(memOn?"btn-gold":"btn-navy")+'" href="#talent">Find assistants</a><a class="btn btn-line" href="#post-job">Post a job</a>'+memAct+'<a class="btn btn-line" href="#logout">Log out</a></div></div>'+
+    '<div class="dash-actions"><a class="btn '+(memOn?"btn-gold":"btn-navy")+'" href="#talent">Find assistants</a><a class="btn btn-line" href="#post-job">Post a job</a>'+memAct+'<a class="btn btn-line" href="#business-details">Business details</a><a class="btn btn-line" href="#logout">Log out</a></div></div>'+
     '<div class="dash-toast" id="dtoast" role="status"></div>'+
     freeNote+
     '<div class="dash-stats"><div class="dash-stat"><strong id="dl-open">…</strong><span>Open jobs</span></div><div class="dash-stat"><strong>'+(freeOn?"Free":(memOn?"On":"Off"))+'</strong><span>'+(freeOn?"Membership until "+E(freeEnd):"Membership")+'</span></div></div>'+
@@ -7714,6 +7714,46 @@ V.vaSettings.init = function(){
     syncAuthNav();
   });
 };
+/* Live mode: a client changes the business name shown on their jobs and messages (#business-details; idea from Shem, Dec 2026). */
+V.businessDetails = function(){
+  if(!getDemoUser())return V.login();
+  return '<section class="app-page"><div class="wrap">'+
+    '<a class="app-crumb" href="#dashboard">← Back to client desk</a>'+
+    '<div class="app-card"><h1>Business details</h1><div id="bd-load" class="app-note" role="status">Loading…</div>'+
+    '<form class="app-form" id="bdf" novalidate hidden>'+
+      '<label class="field">Business name<input type="text" id="bd-name" required maxlength="120" autocomplete="organization"></label>'+
+      '<p class="app-note">Assistants see this name on your job posts and messages.</p>'+
+      '<div class="app-actions"><button class="btn btn-gold" type="submit">Save</button><a class="btn btn-line" href="#dashboard">Cancel</a></div>'+
+      '<div class="notice" id="bd-note" role="status"></div>'+
+    '</form></div></div></section>';
+};
+V.businessDetails.init = function(){
+  var u=requireClientPage();
+  if(!u)return;
+  var form=$("#bdf"),load=$("#bd-load"),note=$("#bd-note"),name=$("#bd-name"),btn=form.querySelector('button[type="submit"]'),saving=false;
+  (function open(){
+    load.textContent="Loading…";
+    AAOApi.ownEmployer().then(function(d){
+      if(!document.body.contains(form))return;
+      name.value=d?d.company_name:(u.business||"");load.hidden=true;form.hidden=false;
+    }).catch(function(err){if(document.body.contains(form))loadFailed(load,"<strong>We could not load this.</strong> "+AAOApi.esc(err.message),open);});
+  })();
+  form.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(saving)return;
+    var v=name.value.trim();
+    note.classList.add("show");
+    if(v.length<2){note.innerHTML="<strong>Enter your business name.</strong>";name.focus();return;}
+    if(contactInfoIssue(v)){note.innerHTML="<strong>Remove contact details.</strong>"+CONTACT_INFO_MSG;name.focus();return;}
+    saving=true;btn.disabled=true;note.innerHTML="<strong>Saving…</strong>";
+    AAOApi.saveBusinessName(u,v).then(function(){
+      note.innerHTML="<strong>Changes saved.</strong><a href='#dashboard'>Back to desk</a>";
+      return reloadCatalog(); /* the job list shows the new name */
+    }).catch(function(err){
+      note.innerHTML="<strong>We could not save your changes.</strong>"+AAOApi.esc(err.status===403?"Please confirm your email address first (check your inbox), then try again.":err.message);
+    }).then(function(){saving=false;btn.disabled=false;});
+  });
+};
 /* Job templates (Shem, Dec 2026): a starting point per common role. Text in [brackets] is for the client to fill in. */
 var JOB_TEMPLATES=[
   {name:"Executive assistant",title:"Part-time executive assistant",cat:"Admin",avail:"Part-time",skills:"Calendar management, Inbox management, Travel booking, Google Workspace",
@@ -8467,7 +8507,7 @@ function render(){
   /* Live mode: someone who arrived from a password-reset email must choose a new password before using the site (signing out or cancelling ends this). */
   if(API_ON&&AAOApi.recoveryPending()&&h!=="reset-password"){h="reset-password";current="reset-password";try{history.replaceState(null,"","#reset-password");}catch(e){}}
   var view,arg,key=h,title;
-  var needsAuth=h==="admin"||h==="dashboard"||h==="post-job"||h.indexOf("edit-job-")===0||h==="va-profile"||h==="va-applications"||h==="va-saved"||h==="va-settings"||h==="messages"||h.indexOf("messages-")===0;
+  var needsAuth=h==="admin"||h==="dashboard"||h==="post-job"||h.indexOf("edit-job-")===0||h==="va-profile"||h==="va-applications"||h==="va-saved"||h==="va-settings"||(API_ON&&h==="business-details")||h==="messages"||h.indexOf("messages-")===0;
   if(needsAuth&&!getDemoUser()){h="login";key="login";}
   /* Already signed in: the sign-up page is not for you. A client who pressed Post a job goes straight to the form; everyone else to their desk. */
   if(h==="join"&&getDemoUser()){var ju=getDemoUser(),ji="";try{ji=sessionStorage.getItem("aao_jintent")||"";sessionStorage.removeItem("aao_jintent");}catch(e){}h=(ju.role!=="va"&&ji==="post")?"post-job":"dashboard";key=h;current=h;try{history.replaceState(null,"","#"+h);}catch(e){}}
@@ -8485,6 +8525,7 @@ function render(){
   else if(h==="jobs"){view=V.talent;title=TITLES.jobs;key="jobs";}
   else if(h==="post-job"){view=V.postJob;title=TITLES["post-job"];key="dashboard";}
   else if(API_ON&&/^edit-job-[0-9a-f-]{36}$/i.test(h)){view=V.postJob;arg=h.slice(9);title="Edit job | AAO";key="dashboard";}
+  else if(API_ON&&h==="business-details"){view=V.businessDetails;title="Business details | AAO";key="dashboard";}
   else if(h==="va-profile"){view=V.vaProfile;title=TITLES["va-profile"];key="va-profile";}
   else if(h==="va-applications"){view=V.vaApplications;title=TITLES["va-applications"];key="va-applications";}
   else if(h==="va-saved"){view=V.vaSaved;title=TITLES["va-saved"];key="va-saved";}
