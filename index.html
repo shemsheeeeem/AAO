@@ -6383,8 +6383,12 @@ V.login.init = function(){
     var lrRadio=lr&&form.querySelector('input[name="lrole"][value="'+lr+'"]');
     if(lrRadio)lrRadio.checked=true;
   }
+  /* One login at a time: a second press (or Enter) while the first is still being sent does nothing. The button keeps the keyboard focus. */
+  var loginBusy=false,loginBtn=form.querySelector("button[type=submit]");
+  function setLoginBusy(on){loginBusy=on;if(on)loginBtn.setAttribute("aria-disabled","true");else loginBtn.removeAttribute("aria-disabled");}
   form.addEventListener("submit",function(e){
     e.preventDefault();
+    if(loginBusy)return;
     note.classList.add("show");
     var email=($("#le").value||"").trim().toLowerCase();
     var pwd=pass.value||"";
@@ -6392,9 +6396,10 @@ V.login.init = function(){
     if(!/\S+@\S+\.\S+/.test(email)||!pwd){setNote(note,"<strong>Check your details.</strong>Enter your email and password.",true);return;}
     if(API_ON){
       setNote(note,"<strong>Logging in…</strong>",false);
+      setLoginBusy(true);
       AAOApi.signIn(email,pwd).then(function(u){
         if(!u){setNote(note,"<strong>Could not log in.</strong>Please try again.",true);return;}
-        if(u.role!==want){AAOApi.signOut();setNote(note,"<strong>Role mismatch.</strong>That account is a "+u.label.toLowerCase()+". Switch the role toggle and try again.",true);return;}
+        if(u.role!==want){setNote(note,"<strong>Role mismatch.</strong>That account is a "+u.label.toLowerCase()+". Switch the role toggle and try again.",true);return AAOApi.signOut();}
         AAOApi.rememberRole(u.role);
         setDemoUser(u);
         return AAOApi.refreshMine(u).then(function(){go(takeAfterLogin());});
@@ -6409,7 +6414,7 @@ V.login.init = function(){
             setNote(note,"<strong>Check your email.</strong>We sent a new confirmation link to "+AAOApi.esc(email)+". Open the newest email from Amazing Assistants Online, click its button once, then log in here.",false);
           }).catch(function(e2){rb.disabled=false;rb.textContent="Resend confirmation email";setNote(note,"<strong>We could not send it.</strong>"+AAOApi.esc(e2.message),true);});
         });
-      });
+      }).then(function(){setLoginBusy(false);});
       return;
     }
     var match=null;
