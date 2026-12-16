@@ -1539,6 +1539,20 @@ details.fold>summary:focus{outline:none}
 .login-card .field input::placeholder,.login-card .field textarea::placeholder{color:#7A8AA3}
 .login-card .field input:focus,.login-card .field textarea:focus,.login-card .field select:focus{border-color:#1B4B91;box-shadow:0 0 0 4px rgba(27,75,145,.18)}
 .login-card .field textarea{min-height:96px}
+/* Sign-up: wide screens put related fields side by side so the whole form fits; smaller screens keep one column. */
+.jpair{display:grid;gap:14px}
+@media (min-width:961px){
+  .login-card.login-card-join{width:min(1080px,100%);grid-template-columns:minmax(0,.6fr) minmax(0,1fr)}
+  .login-shell:has(.login-card-join){padding-block:24px}
+  .login-card-join .login-body{padding-block:28px;gap:14px}
+  .login-card-join .jpair{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+  .login-card-join .jpath{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+  .login-card-join .field{align-content:start}
+  .login-card-join .jpath textarea{min-height:52px;height:52px}
+}
+/* After sign-up only the "Check your email" message is shown in place of the form. */
+#jf2.is-sent>:not(#jnote){display:none}
+#jnote:focus{outline:none}
 .login-card .roles{color:#0B1A33}
 .login-card .roles legend{color:#0B1A33}
 .login-card .role span{border-color:#DAE1EE;background:#fff;color:#0B1A33}
@@ -6123,8 +6137,10 @@ V.join = function(){
             '<label class="role"><input type="radio" name="jintent" value="find" required><span><strong>Find a job</strong><small>I’m a virtual assistant looking for clients</small></span></label>'+
             '<label class="role"><input type="radio" name="jintent" value="post"><span><strong>Post a job</strong><small>I’m hiring a virtual assistant</small></span></label>'+
           '</fieldset>'+
-          '<label class="field">Full name<input type="text" id="jn" autocomplete="name" required></label>'+
-          '<label class="field">Email<input type="email" id="je" autocomplete="email" required></label>'+
+          '<div class="jpair">'+
+            '<label class="field">Full name<input type="text" id="jn" autocomplete="name" required></label>'+
+            '<label class="field">Email<input type="email" id="je" autocomplete="email" required></label>'+
+          '</div>'+
           '<label class="field">Password'+passwordFieldHtml({id:"jpw",autocomplete:"new-password",placeholder:"At least 8 characters",btnId:"jeye",extra:' minlength="8"'})+'</label>'+
           '<div class="jpath" id="jpath-find" hidden>'+
             '<label class="field">What work do you do?<textarea id="jskills" placeholder="Skills, tools, and the kind of roles you want" required aria-required="true" maxlength="500"></textarea></label>'+
@@ -6207,7 +6223,14 @@ V.join.init = function(){
           var sentTo=$("#je").value.trim();
           setNote(note,"<strong>Check your email.</strong>We sent a confirmation link to "+AAOApi.esc(sentTo)+". Open it to finish creating your account, then log in. If it doesn’t arrive, use “Resend confirmation email” below instead of signing up again."+
             '<p style="margin:10px 0 0">Already have an account with this email? No new link is sent. <a href="#login">Log in</a> or <a href="#forgot-password">reset your password</a>.</p>'+
-            '<p style="margin:10px 0 0"><button type="button" class="btn btn-line btn-sm" id="jresend">Resend confirmation email</button></p><p id="jresend-note" style="margin:10px 0 0" hidden></p>',false);
+            '<p style="margin:10px 0 0;display:flex;flex-wrap:wrap;gap:8px"><button type="button" class="btn btn-line btn-sm" id="jresend">Resend confirmation email</button> <button type="button" class="btn btn-line btn-sm" id="jother">Use a different email</button></p><p id="jresend-note" style="margin:10px 0 0" hidden></p>',false);
+          /* The message takes the place of the form, so it is in view without scrolling. */
+          form.classList.add("is-sent");note.tabIndex=-1;note.focus({preventScroll:true});
+          var nb=note.getBoundingClientRect();if(nb.top<96||nb.bottom>window.innerHeight-90)window.scrollTo(0,Math.max(0,window.pageYOffset+nb.top-96));
+          $("#jother").addEventListener("click",function(){
+            form.classList.remove("is-sent");note.classList.remove("show");note.innerHTML="";
+            if(jbtn)jbtn.disabled=false;$("#je").focus();$("#je").select();
+          });
           var rs=$("#jresend"),rn=$("#jresend-note");
           rs.addEventListener("click",function(){
             if(rs.disabled)return;
