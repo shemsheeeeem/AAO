@@ -1507,6 +1507,8 @@ details.fold>summary:focus{outline:none}
 .login-aurora-glow::after{content:"";position:absolute;inset:0;background-image:var(--dark-gradient),var(--aurora);background-size:200% 100%;background-attachment:fixed;mix-blend-mode:difference;animation:login-aurora 60s linear infinite}
 .login-shell::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse 80% 60% at 50% 45%,transparent 30%,rgba(2,15,32,.62) 100%)}
 .login-card{position:relative;z-index:2;width:min(920px,100%);--ink:#0B1A33;--muted:#51617C;--line:#DAE1EE;--bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#EAF0FA;--sky:#EAF0FA;--link:#1B4B91;background:#fff;color:#0B1A33;border-radius:22px;padding:0;overflow:hidden;box-shadow:0 28px 60px -28px rgba(0,0,0,.55);display:grid;grid-template-columns:minmax(260px,.92fr) minmax(300px,1.08fr);align-items:stretch}
+/* The card is always white: tell the browser, so autofilled fields get dark text on a light color even in the dark theme. */
+.login-card{color-scheme:light}
 .login-card.login-card-join{width:min(980px,100%)}
 .login-brand{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px;padding:clamp(32px,4.5vw,52px) clamp(24px,3.5vw,40px);text-align:center;background:linear-gradient(165deg,#F3F6FB 0%,#EAF0FA 42%,#DCE8FA 100%);color:#0B1A33;isolation:isolate}
 .login-brand::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:radial-gradient(rgba(27,75,145,.16) 1.1px,transparent 1.2px);background-size:18px 18px;opacity:.55}
@@ -1548,7 +1550,8 @@ details.fold>summary:focus{outline:none}
   .login-card-join .jpair{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
   .login-card-join .jpath{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
   .login-card-join .field{align-content:start}
-  .login-card-join .jpath textarea{min-height:52px;height:52px}
+  .login-card-join .jpath textarea{min-height:76px;height:76px}
+  .login-card-join .jpath ::placeholder{font-size:.84rem}
 }
 /* After sign-up only the "Check your email" message is shown in place of the form. */
 #jf2.is-sent>:not(#jnote){display:none}
