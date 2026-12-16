@@ -64,6 +64,7 @@ h1,h2,h3,h4{font-family:var(--display);font-weight:400;line-height:1.14;margin:0
 p{margin:0}
 ul,ol{margin:0;padding:0;list-style:none}
 :focus-visible{outline:2px solid var(--blue-500);outline-offset:3px;border-radius:4px}
+#app h1[tabindex="-1"]:focus,#main:focus{outline:none} /* these get focus from code or the skip link only (focusNewPage) */
 .hero :focus-visible,.sec-navy :focus-visible,.closing :focus-visible,.site-header :focus-visible,.page-head :focus-visible,.foot :focus-visible{outline-color:var(--gold-400)}
 .skip{position:absolute;left:-999px;top:8px;background:var(--gold-400);color:var(--navy-950);padding:10px 16px;z-index:100;border-radius:4px;font-weight:600}
 .skip:focus{left:8px}
@@ -1323,8 +1324,8 @@ details.fold>summary:focus{outline:none}
 .port-meta p{color:var(--muted);font-size:.95rem;line-height:1.45;margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .port-go{margin-top:auto;padding-top:14px;font-weight:600;font-size:.92rem;color:var(--link)}
 .port-card:hover .port-go{color:var(--navy-800)}
-.pmod{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:24px;background:rgba(2,15,32,.72);opacity:0;pointer-events:none;transition:opacity .25s var(--ease)}
-.pmod.open{opacity:1;pointer-events:auto}
+.pmod{position:fixed;inset:0;z-index:400;display:grid;place-items:center;padding:24px;background:rgba(2,15,32,.72);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s var(--ease),visibility 0s .25s}
+.pmod.open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s var(--ease)}
 .pmod .pbox{width:min(720px,100%);max-height:min(90vh,840px);overflow:auto;background:var(--surface);border-radius:18px;box-shadow:var(--shadow);transform:translateY(12px);transition:transform .3s var(--ease)}
 .pmod.open .pbox{transform:translateY(0)}
 .pmod .pstage{aspect-ratio:16/10;background:var(--sky);position:relative}
@@ -8449,7 +8450,7 @@ function initBugBar(){
 }
 function openBugReport(){
   var old=document.getElementById("bugmod");if(old)old.parentNode.removeChild(old);
-  var u=getDemoUser(),E=AAOApi.esc;
+  var u=getDemoUser(),E=AAOApi.esc,opener=document.activeElement;
   var md=document.createElement("div");
   md.className="bugmod";md.id="bugmod";md.setAttribute("role","dialog");md.setAttribute("aria-modal","true");md.setAttribute("aria-labelledby","bug-h");
   md.innerHTML='<div class="bbox"><h3 id="bug-h">Report a bug</h3>'+
@@ -8465,7 +8466,7 @@ function openBugReport(){
   document.body.appendChild(md);
   var form=md.querySelector("#bug-form"),note=md.querySelector("#bug-note"),send=md.querySelector("#bug-send"),page=bugPage();
   var ts=feedbackTurnstile(md.querySelector("#bug-ts"),note);
-  function close(){document.removeEventListener("keydown",onKey);if(md.parentNode)md.parentNode.removeChild(md);}
+  function close(){document.removeEventListener("keydown",onKey);if(md.parentNode)md.parentNode.removeChild(md);if(opener&&opener.focus&&document.body.contains(opener))opener.focus({preventScroll:true});}
   function onKey(e){if(e.key==="Escape")close();}
   document.addEventListener("keydown",onKey);
   md.addEventListener("click",function(e){if(e.target===md)close();});
@@ -8516,10 +8517,10 @@ function render(){
   if(gated)rememberAfterLogin(h);
   else if(!/^(login|join|forgot-password|reset-password|email-confirmed|email-link-failed|terms|privacy)$/.test(h))rememberAfterLogin("");
   if(gated){view=profileGate;title=TITLES.login;key="talent";h="login";}
-  else if(h.indexOf("talent-")===0){view=V.profile;arg=h.slice(7);var t=TALENT.filter(function(x){return x.id===arg;})[0];title=(t?t.name:"Profile")+" | AAO";key="talent";
+  else if(h.indexOf("talent-")===0){view=V.profile;arg=h.slice(7);var t=TALENT.filter(function(x){return x.id===arg;})[0];title=(t?t.name+(t.headline?" – "+titleClip(t.headline,60):""):"Profile")+" | AAO";key="talent";
     /* Live mode: the list only carries a summary; fetch the full profile once, then redraw if the visitor is still on this page. */
     if(API_ON&&t&&!t._full){t._full=true;AAOApi.loadTalent(arg).then(function(full){var i=TALENT.indexOf(t);if(i>=0)TALENT[i]=full;if(currentRoute()==="talent-"+arg)render();}).catch(function(e){console.warn("AAO: could not load profile",e);});}}
-  else if(h.indexOf("job-")===0){view=V.job;arg=h.slice(4);var jj=findJob(arg);title=(jj?jj.title:"Job")+" | AAO";key="jobs";
+  else if(h.indexOf("job-")===0){view=V.job;arg=h.slice(4);var jj=findJob(arg);title=(jj?jj.title+(jj.company?" at "+jj.company:""):"Job")+" | AAO";key="jobs";
     if(API_ON&&!jj&&!jobLookups[arg]){jobLookups[arg]="pending";AAOApi.loadJob(arg).then(function(full){if(full&&!findJob(arg)){full._full=true;JOBS.push(full);}jobLookups[arg]="done";if(currentRoute()==="job-"+arg)render();}).catch(function(){jobLookups[arg]="missing";if(currentRoute()==="job-"+arg)render();});}
     if(API_ON&&jj&&!jj._full){jj._full=true;AAOApi.loadJob(arg).then(function(full){var i=JOBS.indexOf(jj);if(i>=0)JOBS[i]=full;if(currentRoute()==="job-"+arg)render();}).catch(function(e){console.warn("AAO: could not load job",e);});}}
   else if(h==="jobs"){view=V.talent;title=TITLES.jobs;key="jobs";}
@@ -8540,6 +8541,7 @@ function render(){
   }
   closeVideo();
   if(highlightStackOff){highlightStackOff();highlightStackOff=null;}
+  var hadFocus=$("#app").contains(document.activeElement);
   $("#app").innerHTML=view(arg);
   if(view.init)view.init();
   if(seq!==renderSeq)return; /* the start-up code above already moved to another page */
@@ -8556,8 +8558,40 @@ function render(){
   closeMenu();
   document.body.classList.remove("booting");
   window.scrollTo(0,0);
+  focusNewPage(h,hadFocus);
   if(window.aaoSyncScroll)window.aaoSyncScroll();
 }
+/* Shortens a text for the browser tab at a word. API text is HTML-escaped, so it is read as plain text first and escaped again. */
+function titleClip(v,n){
+  var t=document.createElement("textarea");t.innerHTML=String(v);
+  var p=t.value.replace(/\s+/g," ").trim();
+  if(p.length>n)p=p.slice(0,n-1).replace(/\s+\S*$/,"")+"…";
+  return API_ON?escHtml(p):p;
+}
+/* Accessibility (idea from Shem, Dec 2026): on another page, keyboard and screen-reader focus goes to its heading. Not on the first load,
+   and not when the page already put focus somewhere, e.g. in a form. The same page drawn again: only if that removed the focused item. */
+var lastFocusRoute=null;
+function focusNewPage(route,hadFocus){
+  var prev=lastFocusRoute,app=$("#app"),a=document.activeElement;lastFocusRoute=route;
+  if(prev===null||(prev===route&&!hadFocus)||app.contains(a)||openDialog())return;
+  var t=app.querySelector("h1");
+  if(t){if(!t.hasAttribute("tabindex"))t.setAttribute("tabindex","-1");t.focus({preventScroll:true});}
+  if(!t||document.activeElement!==t)$("#main").focus({preventScroll:true});
+}
+/* Accessibility: Tab and Shift+Tab stay inside an open pop-up. The photo viewer does this itself. */
+function openDialog(){
+  var ds=[].filter.call(document.querySelectorAll('[aria-modal="true"]'),function(d){var c=getComputedStyle(d);return !d.hidden&&d.getAttribute("aria-hidden")!=="true"&&c.display!=="none"&&c.visibility!=="hidden";});
+  return ds[ds.length-1]||null;
+}
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Tab")return;
+  var d=openDialog();if(!d||d.id==="lbx")return;
+  var f=[].filter.call(d.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),video[controls],iframe,[tabindex]:not([tabindex="-1"])'),function(x){return x.getClientRects().length>0;});
+  if(!f.length){e.preventDefault();return;}
+  var first=f[0],last=f[f.length-1],a=document.activeElement;
+  if(!d.contains(a)||(!e.shiftKey&&a===last)){e.preventDefault();first.focus();}
+  else if(e.shiftKey&&a===first){e.preventDefault();last.focus();}
+});
 /* New-message alerts (decision 93): a count on Messages, "New" on conversations and a short notice; checked every 5 seconds on the
    Messages page, every 30 seconds elsewhere, and at once when the window gets focus again. Old API without alerts: every call fails quietly and nothing is shown. */
 var msgAlerts={total:0,threads:[],ready:false,user:"",busy:false,last:0};
