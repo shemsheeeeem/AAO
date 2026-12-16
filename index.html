@@ -1635,7 +1635,23 @@ details.fold>summary:focus{outline:none}
   #app .skill-search-row .skill-custom-btn{min-height:44px}
   .bugbar .bb-report{min-height:44px}
   .bugbar .bb-close{width:44px;height:44px}
+  #app .login-eye{width:44px;height:44px;right:4px}
+  #app details.fold>summary{min-height:44px;align-items:center}
+  #app details.fold>summary h2{margin-bottom:0}
+  #app details.fold[open]>summary{margin-bottom:8px}
+  #app .vap-jump{min-height:44px}
+  #app #vap-progress .vap-edit-toggle{display:inline-flex!important;min-height:44px!important;line-height:1.4!important} /* over inline sizes */
+  /* these keep their look; only the area that reacts to a tap grows */
+  .vap-cam::before{content:"";position:absolute;inset:-9px;border-radius:50%}
+  .vap-hero-btn::before{content:"";position:absolute;inset:-9px 0}
 }
+/* Lists that are loading: grey lines, and a note after 8 seconds (idea from Shem, Dec 2026). */
+.skel{padding:6px 0}
+.skel i{display:block;height:12px;margin:10px 0;border-radius:6px;background:linear-gradient(90deg,rgba(127,140,160,.18),rgba(127,140,160,.34),rgba(127,140,160,.18));background-size:200% 100%;animation:skelShine 1.3s linear infinite}
+.skel i:nth-of-type(1){width:72%}.skel i:nth-of-type(2){width:94%}.skel i:nth-of-type(3){width:58%}
+.skel-slow{margin:12px 0 0;font-size:.92rem}
+@keyframes skelShine{from{background-position:200% 0}to{background-position:0 0}}
+@media (prefers-reduced-motion:reduce){.skel i{animation:none}}
 @media (max-width:900px){
   .dash-stats,.dash-panels{grid-template-columns:1fr}
 }
@@ -2513,8 +2529,8 @@ p{text-wrap:pretty}
   .founder-img,.team-img{max-width:100%;width:100%}
   .founder .lead{font-size:clamp(1.15rem,4.6vw,1.4rem)}
   .foot{padding-bottom:env(safe-area-inset-bottom,0px)}
-  .foot-cols a,.foot a{display:inline-flex;align-items:center;min-height:40px}
-  .textlink{display:inline-flex;align-items:center;min-height:40px}
+  .foot-cols a,.foot a{display:inline-flex;align-items:center;min-height:44px}
+  .textlink{display:inline-flex;align-items:center;min-height:44px}
   .vmodal .vbox{width:calc(100% - 24px);max-width:none;margin:12px}
   .skip:focus{left:max(8px,env(safe-area-inset-left))}
   .jrow,.trow{padding:18px 16px}
@@ -3278,6 +3294,21 @@ function loadFailed(box,html,again){
   b.addEventListener("click",function(){b.disabled=true;again();});
   box.appendChild(document.createTextNode(" "));box.appendChild(b);
 }
+/* A list that is loading. After 8 seconds it says so; with `again` it also offers Try again, which draws the page again
+   (only for pages where nothing typed can be lost). */
+function loadingHtml(again){
+  return '<div class="skel" role="status" data-since="'+Date.now()+'"'+(again?' data-again="1"':"")+'><span class="sr-only">Loading…</span><i></i><i></i><i></i></div>';
+}
+setInterval(function(){
+  [].forEach.call(document.querySelectorAll(".skel[data-since]"),function(k){
+    if(Date.now()-k.getAttribute("data-since")<8000)return;
+    k.removeAttribute("data-since");
+    var p=document.createElement("p");p.className="skel-slow";k.appendChild(p);
+    loadFailed(p,"This is taking longer than usual.",k.getAttribute("data-again")?render:null);
+  });
+},2000);
+/* Smooth scrolling, except for people who asked their device for less motion. */
+function scrollMode(){return matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";}
 /* Live mode: true when the public lists could not be loaded at the start, so an empty list is not mistaken for "no results". */
 var catalogFailed=false;
 function catalogRetry(box){
@@ -5368,7 +5399,7 @@ V.talent.init = function(){
     $("#jpager").addEventListener("click",function(e){
       var btn=e.target.closest("button[data-p]");if(!btn||btn.disabled)return;
       var next=+btn.getAttribute("data-p");if(!next||next===page)return;
-      page=next;run(false);var top=$("#jres");if(top)top.scrollIntoView({behavior:"smooth",block:"start"});
+      page=next;run(false);var top=$("#jres");if(top)top.scrollIntoView({behavior:scrollMode(),block:"start"});
     });
     bindJobsFilterToggle("jfilt-toggle","jf");
     run(false);
@@ -5419,7 +5450,7 @@ V.talent.init = function(){
   $("#tpager").addEventListener("click",function(e){
     var btn=e.target.closest("button[data-p]");if(!btn||btn.disabled)return;
     var next=+btn.getAttribute("data-p");if(!next||next===page)return;
-    page=next;run(false);var top=$("#tres");if(top)top.scrollIntoView({behavior:"smooth",block:"start"});
+    page=next;run(false);var top=$("#tres");if(top)top.scrollIntoView({behavior:scrollMode(),block:"start"});
   });
   $("#tsort").addEventListener("change",function(){run(true);});
   $("#tclear").addEventListener("click",function(){
@@ -6548,7 +6579,7 @@ V.dashboardLive = function(){
     '<div class="dash-toast" id="dtoast" role="status"></div>'+
     freeNote+
     '<div class="dash-stats"><div class="dash-stat"><strong id="dl-open">…</strong><span>Open jobs</span></div><div class="dash-stat"><strong>'+(freeOn?"Free":(memOn?"On":"Off"))+'</strong><span>'+(freeOn?"Membership until "+E(freeEnd):"Membership")+'</span></div></div>'+
-    '<div class="dash-panels"><div class="dash-panel"><h2>Your jobs</h2><div id="dl-jobs"><p class="dash-note">Loading…</p></div><p class="dash-note">Signed in as '+E(u.email)+'</p></div></div></div></section>';
+    '<div class="dash-panels"><div class="dash-panel"><h2>Your jobs</h2><div id="dl-jobs">'+loadingHtml(true)+'</div><p class="dash-note">Signed in as '+E(u.email)+'</p></div></div></div></section>';
 };
 V.dashboardLive.init = function(){
   var u=getDemoUser();
@@ -6612,7 +6643,7 @@ V.dashboardLive.init = function(){
       var panel=box.querySelector('[data-apps-for="'+id+'"]');
       if(!panel){btn.disabled=false;return;}
       if(!panel.hidden){panel.hidden=true;btn.disabled=false;return;}
-      panel.hidden=false;panel.innerHTML="Loading…";
+      panel.hidden=false;panel.innerHTML=loadingHtml();
       AAOApi.jobApplicants(id).then(function(list){
         btn.disabled=false;
         if(!list.length){panel.innerHTML="No applicants yet.";return;}
@@ -7043,8 +7074,8 @@ V.vaProfile = function(){
         '<div class="vap-card"><h2>Overview</h2><div class="vap-overview">'+overview+'</div></div>'+
         '<div class="vap-card"><h2>Profile description</h2><p class="vap-desc">'+(p.about||"Add a short description of how you work.")+'</p></div>'+
         (VP_NEW?'<div class="vap-card"><div class="vap-card-head"><h2>Intro video</h2><button class="vap-edit-toggle" type="button" data-vap-edit>'+(introVideoHtml(p.video,p.name)?'Change video':'Add video')+'</button></div>'+(introVideoHtml(p.video,p.name)||'<p class="vap-desc">Add a 60 to 90 second YouTube or Vimeo video introducing yourself. Clients see it on your profile.</p>')+'</div>':"")+
-        (VP_NEW?foldSec("vap-card","Personal photos",0,'<div id="vap-photos"><p class="vap-desc">Loading…</p></div>',VPA.hasTalentProfile()?'<button type="button" class="vap-jump" data-vap-jump="vp-ph-list">Edit photos</button>':''):"")+
-        (VP_NEW?foldSec("vap-card","Portfolio pages",0,'<div id="vap-pages"><p class="vap-desc">Loading…</p></div>'):"")+
+        (VP_NEW?foldSec("vap-card","Personal photos",0,'<div id="vap-photos">'+loadingHtml()+'</div>',VPA.hasTalentProfile()?'<button type="button" class="vap-jump" data-vap-jump="vp-ph-list">Edit photos</button>':''):"")+
+        (VP_NEW?foldSec("vap-card","Portfolio pages",0,'<div id="vap-pages">'+loadingHtml()+'</div>'):"")+
         (VP_NEW?foldSec("vap-card","Work experience",(p.work||[]).length,(p.work&&p.work.length)?workListHtml(p.work):'<p class="vap-desc">Add the jobs you have done: role, type of business, years, and what you achieved.</p>'):"")+
         '<div class="vap-card"><div class="vap-card-head"><h2>Top skills</h2><button class="vap-edit-toggle" type="button" data-vap-edit>Update skills</button></div>'+(VP_NEW?liveSkillRows(p.skillRatings):vapSkillRows(p))+'</div>'+
       '</div><aside>'+
@@ -7216,7 +7247,7 @@ V.vaProfile.init = function(){
       setTimeout(function(){
         var el=it&&$(it.field);
         if(!el){if(it&&(it.k==="photo"||it.k==="pages")){var n=$("#vp-note");if(n){n.classList.add("show");n.innerHTML="<strong>Save your profile first.</strong>Then you can add your photo and portfolio pages.";}}return;}
-        var f=el.closest(".field")||el;f.scrollIntoView({block:"center",behavior:"smooth"});
+        var f=el.closest(".field")||el;f.scrollIntoView({block:"center",behavior:scrollMode()});
         if(el.focus)try{el.focus({preventScroll:true});}catch(err){el.focus();}
       },80);
     });
@@ -7267,7 +7298,7 @@ V.vaProfile.init = function(){
       setEditing(true);
       var mf=$("#vp-bn-prev").closest(".field");
       var bnNote=$("#vp-bn-note");if(bnNote)bnNote.textContent="Profile saved. You can now add your profile photo (below), a banner, personal photos and portfolio pages.";
-      setTimeout(function(){mf.scrollIntoView({block:"start",behavior:"smooth"});},50);
+      setTimeout(function(){mf.scrollIntoView({block:"start",behavior:scrollMode()});},50);
     }
   }
   var skillEd=VP_NEW&&$("#vp-skill-picker")?mountSkillEditor("vp",p.skillRatings||[]):null;
@@ -7289,7 +7320,7 @@ V.vaProfile.init = function(){
       var box=t?(t.closest(".field")||t):null;
       if(!box)return;
       setTimeout(function(){
-        box.scrollIntoView({block:"center",behavior:"smooth"});
+        box.scrollIntoView({block:"center",behavior:scrollMode()});
         box.classList.remove("vp-flash");void box.offsetWidth;box.classList.add("vp-flash");
       },60);
     });
@@ -7370,7 +7401,7 @@ function vaAppShell(o){
 V.vaApplications = function(){
   var u=getDemoUser();
   if(!u)return V.login();
-  if(API_ON)return vaAppShell({h1:"Job applications",p:"Track roles you’ve applied to.",cta:"Browse openings",ctaHref:"#jobs",body:'<div class="dash-panels" style="margin-top:8px"><div class="dash-panel"><div id="va-apps"><p class="dash-note">Loading…</p></div></div></div>'});
+  if(API_ON)return vaAppShell({h1:"Job applications",p:"Track roles you’ve applied to.",cta:"Browse openings",ctaHref:"#jobs",body:'<div class="dash-panels" style="margin-top:8px"><div class="dash-panel"><div id="va-apps">'+loadingHtml(true)+'</div></div></div>'});
   var rows=[
     ["Executive assistant · health clinic","Interview scheduled Thursday","In review"],
     ["Customer support · SaaS","Client reviewing your sample replies","Submitted"],
@@ -7453,7 +7484,7 @@ function bindIdSection(){
     status.innerHTML="<strong>"+t.label+".</strong> "+t.text;
     send.textContent=st&&st.status!=="none"?"Upload a new photo":"Upload ID";
   }
-  (function loadId(){AAOApi.identityStatus().then(show).catch(function(){loadFailed(status,"We could not load your ID status. Please refresh the page.",loadId);});})();
+  (function loadId(){AAOApi.identityStatus().then(show).catch(function(){loadFailed(status,"We could not load your ID status.",loadId);});})();
   send.addEventListener("click",function(){
     var f=file.files&&file.files[0];
     note.classList.add("show");
@@ -7606,7 +7637,7 @@ function testsPromptHtml(where,list){
         '<div><strong style="display:block">'+t.name+'</strong><span style="color:'+c.muted+';font-size:.9rem">'+t.what+'</span></div>'+
         '<a class="btn btn-gold" href="'+t.file+'" style="min-height:40px">'+(on?"Start":"Practice")+'</a></div>';
     }).join("")+
-    '<p style="margin:8px 0 0;font-size:.88rem"><a href="#va-settings" style="color:'+(dark?"#DDBB68":"var(--vap-link,#1B4B91)")+'">See all your tests</a></p>'+
+    '<p style="margin:8px 0 0;font-size:.88rem"><a href="#va-settings" style="display:inline-block;padding:11px 0;margin:-11px 0;color:'+(dark?"#DDBB68":"var(--vap-link,#1B4B91)")+'">See all your tests</a></p>'+
   '</div>';
 }
 function legacyPromptHtml(where,st){
@@ -7794,7 +7825,7 @@ function bindJobPreview(form,note){
       '<div class="pj-prev-body">'+b.split(/\n{2,}/).map(function(p){return '<p>'+escHtml(p).replace(/\n/g,"<br>")+'</p>';}).join("")+'</div>'+
       '<div class="app-actions"><button class="btn btn-gold" type="button" data-prev="send">'+escHtml(send.textContent)+'</button><button class="btn btn-line" type="button" data-prev="back">Keep editing</button></div>';
     box.hidden=false;box.focus({preventScroll:true});
-    box.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+    box.scrollIntoView({block:"start",behavior:scrollMode()});
   });
   box.addEventListener("click",function(e){
     var b=e.target.closest("[data-prev]");if(!b)return;
@@ -8025,7 +8056,7 @@ V.messagesLive = function(){
   var u=getDemoUser();
   if(!u)return V.login();
   if(u.role==="client"&&!isAaOMember())return V.membership();
-  return '<section class="app-page app-page-wide"><div class="wrap"><a class="app-crumb" href="#dashboard">← Back to '+(u.role==="va"?"VA":"client")+' desk</a><div class="app-card" id="msgl"><p class="lede">Loading…</p></div></div></section>';
+  return '<section class="app-page app-page-wide"><div class="wrap"><a class="app-crumb" href="#dashboard">← Back to '+(u.role==="va"?"VA":"client")+' desk</a><div class="app-card" id="msgl">'+loadingHtml(true)+'</div></div></section>';
 };
 V.messagesLive.init = function(){
   var u=requireAuthPage();
