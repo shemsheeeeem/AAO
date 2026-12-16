@@ -995,7 +995,7 @@ body.booting .foot{visibility:hidden}
 .media-banner{aspect-ratio:4/1;min-height:90px;border-radius:12px;background:#0B1A33 center/cover no-repeat;margin:6px 0 10px}
 /* Banner editor: how the banner looks on a computer and on a phone */
 .bn-previews{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px;align-items:end;margin:6px 0 10px}
-.bn-previews .media-banner{margin:0}
+.bn-previews .media-banner{margin:0;min-height:0} /* a minimum height would make it wider than its column on phones */
 .bn-previews small{display:block;margin-top:4px;color:#51617C;font-size:.78rem}
 .bn-phone .media-banner{aspect-ratio:7/3;min-height:0}
 @media (max-width:720px){
