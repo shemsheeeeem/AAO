@@ -1553,6 +1553,11 @@ details.fold>summary:focus{outline:none}
   .login-card-join .jpath textarea{min-height:76px;height:76px}
   .login-card-join .jpath ::placeholder{font-size:.84rem}
 }
+/* Sign-up: fields that are missing or wrong. */
+#jf2 [aria-invalid="true"]{border-color:#D92D20}
+#jf2 [aria-invalid="true"]:focus{border-color:#D92D20;box-shadow:0 0 0 4px rgba(217,45,32,.18)}
+#jf2 .roles.is-bad .role span{border-color:#D92D20}
+#jf2 .field,#jf2 .roles{scroll-margin-top:110px}
 /* After sign-up only the "Check your email" message is shown in place of the form. */
 #jf2.is-sent>:not(#jnote){display:none}
 #jnote:focus{outline:none}
@@ -6153,10 +6158,10 @@ V.join = function(){
             '<label class="field">Business name<input type="text" id="jorg" autocomplete="organization"></label>'+
             '<label class="field">What would you like help with?<textarea id="jh"></textarea></label>'+
           '</div>'+
+          '<div class="notice" id="jnote" role="status"></div>'+
           '<button class="btn btn-navy btn-block" type="submit">Create account →</button>'+
           '<p class="note">By creating an account you agree to our <a href="#terms">Terms and Conditions</a> and <a href="#privacy">Privacy Policy</a>.</p>'+
           '<p class="note">Already have an account? <a href="#login">Log in</a></p>'+
-          '<div class="notice" id="jnote" role="status"></div>'+
         '</form>'+
       '</div>'+
     '</div>'+
@@ -6199,9 +6204,40 @@ V.join.init = function(){
     }
   }catch(err){}
   syncIntent();
+  /* Marks every field in the list red and takes the person to the first one; the message itself is above the button. */
+  var roles=form.querySelector(".roles");
+  function unmark(el){el.removeAttribute("aria-invalid");el.removeAttribute("aria-describedby");}
+  function markBad(list){
+    Array.prototype.forEach.call(form.querySelectorAll("[aria-invalid]"),unmark);
+    roles.classList.remove("is-bad");
+    list.forEach(function(el){
+      if(el===roles)roles.classList.add("is-bad");
+      else{el.setAttribute("aria-invalid","true");el.setAttribute("aria-describedby","jnote");}
+    });
+    if(!list.length)return;
+    var first=list[0],box=first===roles?roles:first.closest(".field"),b=box.getBoundingClientRect();
+    (first===roles?roles.querySelector("input"):first).focus({preventScroll:true});
+    if(b.top<96||b.bottom>window.innerHeight-90)box.scrollIntoView({block:"start",behavior:"auto"});
+  }
+  function missing(v){
+    var bad=[];
+    if(!v)bad.push(roles);
+    if(!$("#jn").value.trim())bad.push($("#jn"));
+    if(!/\S+@\S+\.\S+/.test($("#je").value))bad.push($("#je"));
+    if(v==="find"){
+      if(!($("#jskills").value||"").trim())bad.push($("#jskills"));
+      if(!($("#javail").value||"").trim())bad.push($("#javail"));
+    }
+    /* Last, like its message below. */
+    if(API_ON&&($("#jpw").value||"").length<8)bad.push($("#jpw"));
+    return bad;
+  }
+  form.addEventListener("input",function(e){if(e.target.getAttribute("aria-invalid"))unmark(e.target);});
+  form.addEventListener("change",function(e){if(e.target.name==="jintent")roles.classList.remove("is-bad");});
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var v=intent();
+    markBad(missing(v));
     if(!v){setNote(note,"<strong>Choose a path.</strong>Tell us if you want to find a job or post a job.",true);return;}
     if(!$("#jn").value.trim()||!/\S+@\S+\.\S+/.test($("#je").value)){setNote(note,"<strong>Check your details.</strong>Enter your name and a valid email.",true);return;}
     if(v==="find"&&(!($("#jskills").value||"").trim()||!($("#javail").value||"").trim())){setNote(note,"<strong>Tell us about your work.</strong>Add what work you do and your availability.",true);return;}
@@ -6209,7 +6245,7 @@ V.join.init = function(){
        contact-details check as everything assistants write (decision 87; the server refuses it too, but only when the first job is posted). */
     if(v==="post"){
       var biz=($("#jorg").value||"").trim();
-      if(contactInfoIssue(biz||$("#jn").value)){setNote(note,"<strong>Check your "+(biz?"business name":"name")+".</strong>"+CONTACT_INFO_MSG,true);return;}
+      if(contactInfoIssue(biz||$("#jn").value)){if(!missing(v).length)markBad([biz?$("#jorg"):$("#jn")]);setNote(note,"<strong>Check your "+(biz?"business name":"name")+".</strong>"+CONTACT_INFO_MSG,true);return;}
     }
     if(API_ON){
       var jpw=$("#jpw").value||"";
