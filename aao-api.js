@@ -367,10 +367,14 @@
     return u;
   }
 
+  /* signUp, signIn, resendConfirmation and requestPasswordReset take the result of the human check (Cloudflare Turnstile, loginCheck() in index.html).
+     Supabase ignores it until "Captcha protection" is turned on there, and then refuses these four without it. */
+  function isCheckError(err) { return !!err && (err.code === "captcha_failed" || /captcha/i.test(String(err.message || ""))); }
+
   async function signUp(o) {
     var r = await sb().auth.signUp({
       email: o.email, password: o.password,
-      options: { data: { role: APP_TO_ROLE[o.role], full_name: o.name, business: o.business || "" }, emailRedirectTo: window.location.origin + window.location.pathname + "?verified=1" }
+      options: { data: { role: APP_TO_ROLE[o.role], full_name: o.name, business: o.business || "" }, emailRedirectTo: window.location.origin + window.location.pathname + "?verified=1", captchaToken: o.captchaToken || undefined }
     });
     if (r.error) throw ApiError(400, "AUTH", authMessage(r.error));
     rememberRole(o.role);
@@ -381,16 +385,16 @@
 
   /* A new confirmation email for an account that is not confirmed yet. Supabase answers the same way for unknown or already-confirmed
      addresses (no account can be guessed from it) and limits how often it can be asked. */
-  async function resendConfirmation(email) {
+  async function resendConfirmation(email, captchaToken) {
     var r = await sb().auth.resend({ type: "signup", email: String(email || "").trim().toLowerCase(),
-      options: { emailRedirectTo: window.location.origin + window.location.pathname + "?verified=1" } });
+      options: { emailRedirectTo: window.location.origin + window.location.pathname + "?verified=1", captchaToken: captchaToken || undefined } });
     if (r.error) throw ApiError(400, "AUTH", authMessage(r.error));
     try { localStorage.setItem(SIGNUP_KEY, String(Date.now())); } catch (e) { /* ignore */ }
     return true;
   }
 
-  async function signIn(email, password) {
-    var r = await sb().auth.signInWithPassword({ email: email, password: password });
+  async function signIn(email, password, captchaToken) {
+    var r = await sb().auth.signInWithPassword({ email: email, password: password, options: { captchaToken: captchaToken || undefined } });
     if (r.error) throw ApiError(401, "AUTH", authMessage(r.error));
     return currentUser();
   }
@@ -401,8 +405,10 @@
   }
 
   /* Sends the reset email. The answer is the same whether or not an account exists, so the page never reveals who has an account. */
-  async function requestPasswordReset(email) {
-    var r = await sb().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + "/" });
+  async function requestPasswordReset(email, captchaToken) {
+    var r = await sb().auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + "/", captchaToken: captchaToken || undefined });
+    /* The human check is done before the address is looked up, so showing this says nothing about who has an account. */
+    if (isCheckError(r.error)) throw ApiError(400, "AUTH", authMessage(r.error));
     if (r.error && /rate limit|too many|seconds/i.test(String(r.error.message || ""))) throw ApiError(429, "AUTH", authMessage(r.error));
     /* Any other error (for example an unknown address) is deliberately not shown. */
     try { localStorage.setItem(REQUESTED_KEY, String(Date.now())); } catch (e) { /* ignore */ }
@@ -426,6 +432,7 @@
 
   function authMessage(err) {
     var m = String((err && err.message) || "");
+    if (isCheckError(err)) return "The human check did not work. Please refresh the page and try again. If it keeps happening, turn off your ad blocker or try another browser.";
     if (/invalid login/i.test(m)) return "That email and password do not match.";
     if (/email not confirmed/i.test(m)) return "Please confirm your email first. Check your inbox for the link.";
     if (/already registered|already been registered/i.test(m)) return "An account with that email already exists. Try logging in.";

@@ -1559,7 +1559,10 @@ details.fold>summary:focus{outline:none}
 #jf2 .roles.is-bad .role span{border-color:#D92D20}
 #jf2 .field,#jf2 .roles{scroll-margin-top:110px}
 /* After sign-up only the "Check your email" message is shown in place of the form. */
-#jf2.is-sent>:not(#jnote){display:none}
+#jf2.is-sent>:not(#jnote):not(.login-check){display:none}
+/* Human check on log in, sign-up and reset: takes no room until Cloudflare asks the person to tick it. */
+.login-check{position:absolute}
+.login-check.is-open{position:static;min-height:65px}
 #jnote:focus{outline:none}
 .login-card .roles{color:#0B1A33}
 .login-card .roles legend{color:#0B1A33}
@@ -6159,6 +6162,7 @@ V.join = function(){
             '<label class="field">What would you like help with?<textarea id="jh"></textarea></label>'+
           '</div>'+
           '<div class="notice" id="jnote" role="status"></div>'+
+          '<div class="login-check" id="jcheck"></div>'+
           '<button class="btn btn-navy btn-block" type="submit">Create account →</button>'+
           '<p class="note">By creating an account you agree to our <a href="#terms">Terms and Conditions</a> and <a href="#privacy">Privacy Policy</a>.</p>'+
           '<p class="note">Already have an account? <a href="#login">Log in</a></p>'+
@@ -6168,6 +6172,7 @@ V.join = function(){
   '</div>';
 };
 V.join.init = function(){
+  var check=loginCheck($("#jcheck"));
   var form=$("#jf2"),note=$("#jnote"),sideH=$("#auth-h"),sideP=$("#auth-p"),g=$("#jgoogle");
   initPasswordToggles(form||document);
   var findPath=$("#jpath-find"),postPath=$("#jpath-post");
@@ -6254,7 +6259,8 @@ V.join.init = function(){
       if(jbtn&&jbtn.disabled)return;
       if(jbtn)jbtn.disabled=true;
       setNote(note,"<strong>Creating your account…</strong>",false);
-      AAOApi.signUp({email:$("#je").value.trim(),password:jpw,name:$("#jn").value.trim(),role:v==="post"?"client":"va",business:v==="post"?($("#jorg").value||"").trim():""}).then(function(r){
+      var account={email:$("#je").value.trim(),password:jpw,name:$("#jn").value.trim(),role:v==="post"?"client":"va",business:v==="post"?($("#jorg").value||"").trim():""};
+      check.run(function(t){account.captchaToken=t;return AAOApi.signUp(account);}).then(function(r){
         if(v==="find")saveSignupAnswers($("#je").value.trim(),{skills:($("#jskills").value||"").trim(),availability:($("#javail").value||"").trim()});
         if(r.needsConfirmation){
           /* An address that already has a confirmed account gets no email, and the login provider does not say so (nobody can find out who has an account).
@@ -6275,7 +6281,7 @@ V.join.init = function(){
             if(rs.disabled)return;
             rs.disabled=true;rs.textContent="Sending…";rn.hidden=true;
             function done(text){rs.disabled=false;rs.textContent="Resend confirmation email";rn.hidden=false;rn.textContent=text;}
-            AAOApi.resendConfirmation(sentTo).then(function(){done("Check your email. Open the newest email from Amazing Assistants Online, click its button once, then log in.");})
+            check.run(function(t){return AAOApi.resendConfirmation(sentTo,t);}).then(function(){done("Check your email. Open the newest email from Amazing Assistants Online, click its button once, then log in.");})
               .catch(function(e2){done("We could not send it. "+e2.message);});
           });
           return;
@@ -6423,6 +6429,7 @@ V.login = function(){
           '</fieldset>'+
           '<label class="field">Email<input type="email" id="le" autocomplete="username" placeholder="'+(API_ON?'you@example.com':'client@aao.demo')+'" required></label>'+
           '<label class="field">Password'+passwordFieldHtml({id:"lp",autocomplete:"current-password",placeholder:(API_ON?"Your password":"demo123"),btnId:"leye"})+'</label>'+
+          '<div class="login-check" id="lcheck"></div>'+
           '<button class="btn btn-navy btn-block" type="submit">Sign in →</button>'+
           (API_ON?'<p class="note"><a href="#forgot-password">Forgot your password?</a></p>':'')+
           '<p class="note">New to AAO? <a href="#join">Get started</a></p>'+
@@ -6438,6 +6445,7 @@ V.login.init = function(){
     current="dashboard";try{history.replaceState(null,"","#dashboard");}catch(e){}
     render();return;
   }
+  var check=loginCheck($("#lcheck"));
   var form=$("#lf"),note=$("#lnote"),pass=$("#lp"),demo=$("#ldemo");
   initPasswordToggles(form||document);
   function role(){
@@ -6478,7 +6486,7 @@ V.login.init = function(){
     if(API_ON){
       setNote(note,"<strong>Logging in…</strong>",false);
       setLoginBusy(true);
-      AAOApi.signIn(email,pwd).then(function(u){
+      check.run(function(t){return AAOApi.signIn(email,pwd,t);}).then(function(u){
         if(!u){setNote(note,"<strong>Could not log in.</strong>Please try again.",true);return;}
         if(u.role!==want){setNote(note,"<strong>Role mismatch.</strong>That account is a "+u.label.toLowerCase()+". Switch the role toggle and try again.",true);return AAOApi.signOut();}
         AAOApi.rememberRole(u.role);
@@ -6491,7 +6499,7 @@ V.login.init = function(){
         var rb=$("#lresend");
         rb.addEventListener("click",function(){
           rb.disabled=true;rb.textContent="Sending…";
-          AAOApi.resendConfirmation(email).then(function(){
+          check.run(function(t){return AAOApi.resendConfirmation(email,t);}).then(function(){
             setNote(note,"<strong>Check your email.</strong>We sent a new confirmation link to "+AAOApi.esc(email)+". Open the newest email from Amazing Assistants Online, click its button once, then log in here.",false);
           }).catch(function(e2){rb.disabled=false;rb.textContent="Resend confirmation email";setNote(note,"<strong>We could not send it.</strong>"+AAOApi.esc(e2.message),true);});
         });
@@ -6531,6 +6539,7 @@ V["forgot-password"] = function(){
     '<div><h1>Reset your password</h1><p class="login-sub">Enter your email and we will send you a link to choose a new password.</p></div>'+
     '<form class="form" id="ff" novalidate>'+
       '<label class="field">Email<input type="email" id="fe" autocomplete="username" placeholder="you@example.com" required></label>'+
+      '<div class="login-check" id="fcheck"></div>'+
       '<button class="btn btn-navy btn-block" type="submit" id="fbtn">Send reset link</button>'+
       '<p class="note"><a href="#login">Back to log in</a></p>'+
       '<div class="notice" id="fnote" role="status"></div>'+
@@ -6539,7 +6548,7 @@ V["forgot-password"] = function(){
 V["forgot-password"].init = function(){
   var form=$("#ff");
   if(!form)return;
-  var note=$("#fnote"),btn=$("#fbtn"),busy=false;
+  var note=$("#fnote"),btn=$("#fbtn"),busy=false,check=loginCheck($("#fcheck"));
   form.addEventListener("submit",function(e){
     e.preventDefault();
     if(busy)return;
@@ -6548,7 +6557,7 @@ V["forgot-password"].init = function(){
     if(!/\S+@\S+\.\S+/.test(email)){setNote(note,"<strong>Check your email.</strong>Enter the email address you signed up with.",true);return;}
     busy=true;btn.disabled=true;
     setNote(note,"<strong>Sending…</strong>",false);
-    AAOApi.requestPasswordReset(email).then(function(){
+    check.run(function(t){return AAOApi.requestPasswordReset(email,t);}).then(function(){
       /* The same message whether or not an account exists, so this page never reveals who has an account. */
       setNote(note,"<strong>Check your email.</strong>If an account exists for "+AAOApi.esc(email)+", we sent a link to choose a new password. Open it in <strong>this same browser</strong>. It expires in 1 hour.",false);
       setTimeout(function(){busy=false;btn.disabled=false;},60000);
@@ -6573,6 +6582,7 @@ V["email-link-failed"] = function(){
     '<div><h1>This link didn’t work</h1><p class="login-sub">The link from your email has expired, was already used, or was replaced by a newer email. Enter your email and we’ll send you a new confirmation link. Open the newest email and click its button once.</p></div>'+
     '<form class="form" id="elf" novalidate style="width:100%">'+
       '<label class="field">Email<input type="email" id="elf-email" autocomplete="email" required></label>'+
+      '<div class="login-check" id="elf-check"></div>'+
       '<button class="btn btn-navy btn-block" type="submit" id="elf-send">Send a new confirmation link</button>'+
       '<div class="notice" id="elf-note" role="status"></div>'+
     '</form>'+
@@ -6583,6 +6593,7 @@ V["email-link-failed"].init = function(){
   var form=$("#elf"),note=$("#elf-note"),btn=$("#elf-send");
   if(!form)return;
   if(API_ON)AAOApi.clearConfirmationLinkFailed();
+  var check=loginCheck($("#elf-check"));
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var email=($("#elf-email").value||"").trim().toLowerCase();
@@ -6590,7 +6601,7 @@ V["email-link-failed"].init = function(){
     if(!/\S+@\S+\.\S+/.test(email)){setNote(note,"<strong>Check your email.</strong>Enter the address you signed up with.",true);return;}
     if(!API_ON){setNote(note,"<strong>Demo mode.</strong>Nothing is sent in the demo.",false);return;}
     btn.disabled=true;setNote(note,"<strong>Sending…</strong>",false);
-    AAOApi.resendConfirmation(email).then(function(){
+    check.run(function(t){return AAOApi.resendConfirmation(email,t);}).then(function(){
       setNote(note,"<strong>Check your email.</strong>If that address has an account waiting for confirmation, we sent it a new link. Open the newest email from Amazing Assistants Online and click its button once.",false);
     }).catch(function(err){btn.disabled=false;setNote(note,"<strong>We could not send it.</strong>"+AAOApi.esc(err.message),true);});
   });
@@ -8607,6 +8618,48 @@ function openBugReport(){
       var d=md.querySelector("#bug-done");d.addEventListener("click",close);d.focus();
     }).catch(function(err){send.disabled=false;ts.reset();note.innerHTML="<strong>We could not send that.</strong>"+AAOApi.esc(err.message);});
   });
+}
+/* Human check for log in, sign-up, resend and password reset. run(send) calls send(token) and gets a new token afterwards, because each works once.
+   If the check cannot load, send("") still goes out: the login provider decides, and refuses it only when its own check is turned on. */
+function loginCheck(slot){
+  var siteKey=API_ON&&slot?AAOApi.turnstileSiteKey():"",id=null,tok="",asked=false,told=false,failed=false,waiting=null;
+  function settle(){var w=waiting;waiting=null;if(w)w();}
+  function start(){
+    failed=false;
+    loadTurnstile().then(function(t){
+      if(id!==null||!document.body.contains(slot))return;
+      id=t.render(slot,{sitekey:siteKey,action:"login",appearance:"interaction-only",
+        callback:function(v){tok=v;asked=false;failed=false;settle();},
+        "expired-callback":function(){tok="";},
+        "error-callback":function(){tok="";failed=true;settle();return true;},
+        "before-interactive-callback":function(){asked=true;slot.classList.add("is-open");settle();}});
+    }).catch(function(){failed=true;settle();});
+  }
+  function token(){
+    if(!siteKey)return Promise.resolve("");
+    if(failed&&id===null)start();
+    return new Promise(function(resolve,reject){
+      var timer;
+      function decide(){
+        clearTimeout(timer);waiting=null;
+        /* Waiting for a tick: say so once. A second press goes out anyway, so a check that never finishes cannot trap anyone here. */
+        if(!tok&&asked&&!told){told=true;reject(new Error("Please complete the verification, then try again."));return;}
+        var v=tok;tok="";resolve(v);
+      }
+      if(tok||asked||failed)decide();
+      else{waiting=decide;timer=setTimeout(decide,6000);}
+    });
+  }
+  function next(){
+    tok="";asked=false;told=false;slot.classList.remove("is-open");
+    if(id!==null&&window.turnstile){try{window.turnstile.reset(id);}catch(e){}}
+  }
+  if(siteKey)start();
+  return {run:function(send){
+    return token().then(function(t){
+      return send(t).then(function(r){if(siteKey)next();return r;},function(e){if(siteKey)next();throw e;});
+    });
+  }};
 }
 /* Cloudflare Turnstile for the feedback forms (only when a site key is configured, like the Report box). */
 function feedbackTurnstile(slot,note){
