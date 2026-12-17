@@ -299,6 +299,7 @@
       skills: (j.skills || []).map(esc),
       body: esc(j.description || j.description_excerpt || ""),
       created: j.created_at || "",
+      status: j.status || "open", /* public jobs are always open; the client's own jobs carry their real status */
       _full: j.description != null
     };
   }
@@ -326,7 +327,7 @@
   function jobFromOwn(j) {
     return jobFromApi({
       id: j.id, title: j.title, description: j.description, job_type: j.job_type, talent_type: j.talent_type, location: j.location,
-      skills: j.skills, pay_amount: j.pay_amount, pay_unit: j.pay_unit, created_at: j.created_at,
+      skills: j.skills, pay_amount: j.pay_amount, pay_unit: j.pay_unit, created_at: j.created_at, status: j.status,
       company: { name: (mine && mine.kind === "employer" && mine.data && mine.data.company_name) || "Employer" }
     });
   }
@@ -624,6 +625,12 @@
     var r = await call("GET", "/me/jobs/" + encodeURIComponent(id), undefined, { auth: true, fresh: true });
     var j = r.data, type = (j.talent_type && j.talent_type.name) || "";
     return { id: j.id, status: j.status, title: j.title || "", body: j.description || "", category: TYPE_TO_CAT[type] || "Admin", availability: JOBTYPE[j.job_type] || "Part-time", skills: (j.skills || []).join(", ") };
+  }
+  /* One of the client's own jobs in the shape the job page uses, straight from the server: its real status (closed, expired) and the
+     current business name. The public copy of a job can be up to a minute old. */
+  async function ownJobView(id) {
+    var r = await call("GET", "/me/jobs/" + encodeURIComponent(id), undefined, { auth: true, fresh: true });
+    return jobFromOwn(r.data);
   }
   async function updateJob(id, before, row) {
     var body = {};
@@ -972,6 +979,7 @@
     assessmentStatus: assessmentStatus, saveAssessment: saveAssessment, uploadAssessmentPdf: uploadAssessmentPdf,
     hasTalentProfile: function () { return !!(mine && mine.kind === "talent" && mine.data); },
     jobFromOwn: jobFromOwn,
+    ownJobView: ownJobView,
     sentInquiries: sentInquiries,
     receivedInquiries: receivedInquiries,
     sendInquiry: sendInquiry,

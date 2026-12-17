@@ -1362,6 +1362,7 @@ details.fold>summary:focus{outline:none}
 .jd-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
 .jd-pill{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font:700 .72rem/1 var(--body);letter-spacing:.04em;text-transform:uppercase}
 .jd-pill.open{background:var(--jd-gold-100);color:#6A5214}
+.jd-pill.closed{background:#E4E7EC;color:#344054}
 .jd-pill.cat{background:rgba(221,187,104,.16);color:var(--jd-gold-300);border:1px solid rgba(221,187,104,.28)}
 .jd-title{margin:0;font-family:var(--body);font-weight:700;font-size:clamp(1.55rem,2.8vw,2.05rem);line-height:1.2;color:#fff;letter-spacing:-.01em}
 .jd-payline{margin:10px 0 0;font-family:var(--body);font-weight:700;font-size:1.12rem;color:var(--jd-gold-400)}
@@ -4088,9 +4089,9 @@ function picOf(kind,x){
   var a=personArt(TALENT.indexOf(x),x.name,x.cat==="Customer support"||x.id==="joy");
   var src=x.photo&&/^https?:\/\//i.test(String(x.photo))?escAttr(x.photo):(x.photo&&String(x.photo).indexOf("images/")===0?escAttr(x.photo):"");
   /* Cards show the whole photo (no cropping) over a soft blurred copy of it (Neil, 25 Nov); the blurred copy is hidden elsewhere. */
-  return '<span class="art">'+a+'</span>'+(src?'<span class="shot-bg" aria-hidden="true" style="background-image:url(&quot;'+src+'&quot;)"></span><img class="shot" src="'+src+'" alt="'+escAttr(x.name)+'" loading="lazy">':'');
+  return '<span class="art"'+(src?' aria-hidden="true"':'')+'>'+a+'</span>'+(src?'<span class="shot-bg" aria-hidden="true" style="background-image:url(&quot;'+src+'&quot;)"></span><img class="shot" src="'+src+'" alt="'+escAttr(x.name)+'" loading="lazy">':'');
 }
-document.addEventListener("error",function(e){var t=e.target;if(t&&t.classList&&t.classList.contains("shot"))t.style.display="none";},true);
+document.addEventListener("error",function(e){var t=e.target;if(t&&t.classList&&t.classList.contains("shot")){t.style.display="none";var art=t.parentNode&&t.parentNode.querySelector(".art");if(art)art.removeAttribute("aria-hidden");}},true);
 
 /* ============ Helpers ============ */
 var state = {tq:"",tcat:"",tav:"",thr:"",tsk:[],tsort:"",tpage:1,jq:"",jcat:"",jpay:"",jtype:""};
@@ -5550,6 +5551,12 @@ function jobApplyPanel(j,m){
 }
 /* Live mode: the job page shows only facts the backend actually has. The demo page invents applicant counts, ratings, client history and
    generic duties; those are left out here so real employers are never described with made-up numbers. */
+/* Open, or the real status of the client's own closed job (same words as the Client desk). */
+function jobStatusPill(j){
+  var st=j.status||"open";
+  if(st==="open")return '<span class="jd-pill open">Open</span>';
+  return '<span class="jd-pill closed">'+({closed:"Closed",expired:"Expired",hidden:"Hidden by an administrator"}[st]||"Closed")+"</span>";
+}
 function agoLabel(iso){
   var t=Date.parse(iso);
   if(!t)return "";
@@ -5587,7 +5594,7 @@ V.jobLive = function(j){
     panel='<div class="jd-apply jd-gate"><h2>Interested?</h2>'+budget+'<p>Create a free assistant profile so clients can find you.</p><div class="stack"><a class="btn btn-gold btn-block" href="#join">Create a free profile</a><a class="btn btn-line-dark btn-block" href="#login">Log in</a></div></div>';
   }
   return '<section class="jd"><div class="wrap"><div class="jd-layout"><div class="jd-main">'+
-    '<div class="jd-badges"><span class="jd-pill open">Open</span><span class="jd-pill cat">'+(j.cat||"Role")+"</span></div>"+
+    '<div class="jd-badges">'+jobStatusPill(j)+'<span class="jd-pill cat">'+(j.cat||"Role")+"</span></div>"+
     '<h1 class="jd-title">'+j.title+"</h1>"+
     '<p class="jd-payline">'+payMain+"</p>"+
     '<p class="jd-meta"><span>'+j.company+"</span><span>"+j.loc+"</span>"+(posted?"<span>"+posted+"</span>":"")+"</p>"+
@@ -7920,11 +7927,14 @@ function bindJobPreview(form,note){
     var t=$("#pj-title").value.trim(),b=$("#pj-body").value.trim();
     if(t.length<6||b.length<20){note.classList.add("show");note.innerHTML="<strong>Add more detail.</strong>Use a clear title and describe the work.";return;}
     var sk=$("#pj-skills").value.split(",").map(function(x){return x.trim();}).filter(Boolean).slice(0,15);
-    box.innerHTML='<p class="pj-prev-label">Preview</p><h2>'+escHtml(t)+'</h2><p class="pj-prev-meta">'+escHtml($("#pj-cat").value)+' · '+escHtml($("#pj-avail").value)+'</p>'+
+    box.innerHTML='<p class="pj-prev-label">Preview</p><h2>'+escHtml(t)+'</h2><p class="pj-prev-meta"><span data-prev-biz></span>'+escHtml($("#pj-cat").value)+' · '+escHtml($("#pj-avail").value)+'</p>'+
       (sk.length?'<div class="tags">'+sk.map(function(x){return tag(escHtml(x));}).join("")+'</div>':"")+
       '<div class="pj-prev-body">'+b.split(/\n{2,}/).map(function(p){return '<p>'+escHtml(p).replace(/\n/g,"<br>")+'</p>';}).join("")+'</div>'+
       '<div class="app-actions"><button class="btn btn-gold" type="button" data-prev="send">'+escHtml(send.textContent)+'</button><button class="btn btn-line" type="button" data-prev="back">Keep editing</button></div>';
     box.hidden=false;box.focus({preventScroll:true});
+    var biz=box.querySelector("[data-prev-biz]"),pu=getDemoUser();
+    var showBiz=function(n){if(n&&document.body.contains(biz))biz.textContent=n+" · ";};
+    if(API_ON&&AAOApi.ownEmployer)AAOApi.ownEmployer().then(function(d){showBiz(d&&d.company_name);}).catch(function(){showBiz(pu&&pu.business);});else showBiz(pu&&pu.business);
     box.scrollIntoView({block:"start",behavior:scrollMode()});
   });
   box.addEventListener("click",function(e){
@@ -8009,7 +8019,8 @@ V.postJob.init = function(){
     if(!t||pjSending||pjPosted)return;
     if(($("#pj-title").value.trim()||$("#pj-body").value.trim())&&!window.confirm("Replace what you have written with the "+t.name+" template?"))return;
     jobFormFill({title:t.title,body:t.body,category:t.cat,availability:t.avail,skills:t.skills});
-    note.classList.add("show");note.innerHTML="<strong>Template added.</strong>Replace the parts in [brackets] with your details, then post.";
+    note.classList.add("show");note.innerHTML="";
+    setTimeout(function(){note.innerHTML="<strong>Template added.</strong>Replace the parts in [brackets] with your details, then post.";},100);
     $("#pj-body").focus();
   });
   if(API_ON&&copyId){
@@ -8024,6 +8035,7 @@ V.postJob.init = function(){
   }
   /* Template parts left in [brackets]: say so once for this text; pressing the button again posts it as it is. */
   var bracketsOk="";
+  form.addEventListener("input",function(){if(note.getAttribute("data-brackets")){note.removeAttribute("data-brackets");note.innerHTML="";note.classList.remove("show");}});
   if(drafts.length){
     var last=drafts[drafts.length-1];
     $("#pj-title").value=last.title||"";
@@ -8038,7 +8050,7 @@ V.postJob.init = function(){
     var body=$("#pj-body").value.trim();
     note.classList.add("show");
     if(title.length<6||body.length<20){note.innerHTML="<strong>Add more detail.</strong>Use a clear title and describe the work.";return;}
-    if(!pjSending&&!pjPosted&&/\[[^\]\n]{1,40}\]/.test(title+" "+body)&&bracketsOk!==title+"\n"+body){bracketsOk=title+"\n"+body;note.innerHTML="<strong>Some template parts still need your details.</strong>Replace the text in [brackets], or press the button again to post as it is.";return;}
+    if(!pjSending&&!pjPosted&&/\[[^\]\n]{1,40}\]/.test(title+" "+body)&&bracketsOk!==title+"\n"+body){bracketsOk=title+"\n"+body;note.setAttribute("data-brackets","1");note.innerHTML="<strong>Some template parts still need your details.</strong>Replace the text in [brackets], or press the button again to post as it is.";return;}
     if(API_ON){
       if(pjSending||pjPosted)return;
       /* Live mode: publish through the backend (the job goes live immediately and stays open until the client closes it). */
@@ -8465,6 +8477,7 @@ function initWhyFilipinoTeaser(){
 TITLES["why-filipino"]="Why Filipino Virtual Assistants | AAO";
 var current=null;
 var jobLookups={}; /* live mode: job ids fetched on a direct link ("pending", "done" or "missing") */
+var ownJobLookups={}; /* live mode: the signed-in client's own jobs fetched for the job page; cleared on every page change so it is always current */
 function go(r){
   if(r==="logout"){
     clearDemoUser();
@@ -8525,6 +8538,7 @@ function attachReport(h){
   var siteKey=AAOApi.turnstileSiteKey(),tsId=null,tsToken="";
   open.addEventListener("click",function(){
     form.hidden=false;open.hidden=true;
+    box.querySelector("#rpt-reason").focus();
     if(!siteKey)return;
     loadTurnstile().then(function(ts){
       if(tsId!==null||!document.body.contains(form))return;
@@ -8695,7 +8709,10 @@ function render(){
     if(API_ON&&t&&!t._full){t._full=true;AAOApi.loadTalent(arg).then(function(full){var i=TALENT.indexOf(t);if(i>=0)TALENT[i]=full;if(currentRoute()==="talent-"+arg)render();}).catch(function(e){console.warn("AAO: could not load profile",e);});}}
   else if(h.indexOf("job-")===0){view=V.job;arg=h.slice(4);var jj=findJob(arg);title=(jj?jj.title+(jj.company?" at "+jj.company:""):"Job")+" | AAO";key="jobs";
     if(API_ON&&!jj&&!jobLookups[arg]){jobLookups[arg]="pending";AAOApi.loadJob(arg).then(function(full){if(full&&!findJob(arg)){full._full=true;JOBS.push(full);}jobLookups[arg]="done";if(currentRoute()==="job-"+arg)render();}).catch(function(){jobLookups[arg]="missing";if(currentRoute()==="job-"+arg)render();});}
-    if(API_ON&&jj&&!jj._full){jj._full=true;AAOApi.loadJob(arg).then(function(full){var i=JOBS.indexOf(jj);if(i>=0)JOBS[i]=full;if(currentRoute()==="job-"+arg)render();}).catch(function(e){console.warn("AAO: could not load job",e);});}}
+    if(API_ON&&jj&&!jj._full){jj._full=true;AAOApi.loadJob(arg).then(function(full){var i=JOBS.indexOf(jj);if(i>=0)JOBS[i]=full;if(currentRoute()==="job-"+arg)render();}).catch(function(e){console.warn("AAO: could not load job",e);});}
+    /* Live mode, client: if this is their own job, show it as their desk has it (closed or open, current business name). Not their job: nothing changes. */
+    var jme=getDemoUser();
+    if(API_ON&&jme&&jme.role==="client"&&!ownJobLookups[arg]){ownJobLookups[arg]=true;AAOApi.ownJobView(arg).then(function(own){var cur=findJob(arg),i=JOBS.indexOf(cur);own._full=true;if(i>=0)JOBS[i]=own;else JOBS.push(own);jobLookups[arg]="done";if(currentRoute()==="job-"+arg)render();}).catch(function(){});}}
   else if(h==="jobs"){view=V.talent;title=TITLES.jobs;key="jobs";}
   else if(h==="post-job"){view=V.postJob;title=TITLES["post-job"];key="dashboard";}
   else if(API_ON&&/^edit-job-[0-9a-f-]{36}$/i.test(h)){view=V.postJob;arg=h.slice(9);title="Edit job | AAO";key="dashboard";}
@@ -8857,6 +8874,7 @@ Array.prototype.forEach.call(document.querySelectorAll("img[data-mark]"),functio
 /* Live mode: changing the URL hash fires both "hashchange" and "popstate"; draw once, so screens do not load their data twice. */
 var navQueued=false;
 function onNav(){
+  ownJobLookups={};
   if(!API_ON){current=null;render();return;}
   if(navQueued)return;
   navQueued=true;
