@@ -342,7 +342,7 @@
   }
 
   /* ---------- auth ---------- */
-  var ROLE_TO_APP = { employer: "client", talent: "va" };
+  var ROLE_TO_APP = { employer: "client", talent: "va", staff: "staff" }; /* staff: AAO staff account, Admin page only (job-board migration 0042) */
   var APP_TO_ROLE = { client: "employer", va: "talent" };
 
   function sessionUser(user, role) {
@@ -350,7 +350,7 @@
     var appRole = ROLE_TO_APP[role] || "client";
     return {
       email: user.email, role: appRole, name: meta.full_name || (user.email || "").split("@")[0],
-      label: appRole === "va" ? "Virtual assistant" : "Client", id: user.id, verified: !!user.email_confirmed_at,
+      label: appRole === "va" ? "Virtual assistant" : (appRole === "staff" ? "AAO staff" : "Client"), id: user.id, verified: !!user.email_confirmed_at,
       business: meta.business || "",
       since: user.created_at ? new Date(user.created_at).toLocaleDateString("en-US", { month: "long", year: "numeric" }) : "",
       createdAt: user.created_at || ""
@@ -424,6 +424,43 @@
     try { await sb().auth.signOut(); } catch (err) { /* ignore */ }
     return true;
   }
+
+  /* ---------- two-step login for AAO staff (Admin page; job-board docs/PLAN-ADMIN-TWO-STEP.md) ----------
+     After the password, a staff account types a 6-digit code from an authenticator app (Supabase TOTP). The database treats a staff account
+     as an administrator only when this login used the code (aal2, migration 0043), so these helpers only guide the page; they decide nothing. */
+  async function mfaState() {
+    var lv = await sb().auth.mfa.getAuthenticatorAssuranceLevel();
+    if (lv.error) throw ApiError(400, "AUTH", authMessage(lv.error));
+    var f = await sb().auth.mfa.listFactors();
+    if (f.error) throw ApiError(400, "AUTH", authMessage(f.error));
+    var all = (f.data && f.data.all) || [];
+    var ok = all.filter(function (x) { return x.factor_type === "totp" && x.status === "verified"; });
+    return {
+      level: lv.data && lv.data.currentLevel,
+      factorId: ok.length ? ok[0].id : null,
+      unverified: all.filter(function (x) { return x.status !== "verified"; }).map(function (x) { return x.id; })
+    };
+  }
+  /* First time: a new code setup (QR code + typed key). Unfinished earlier setups of this account are removed first. */
+  async function mfaEnroll() {
+    var st = await mfaState();
+    if (st.factorId) throw ApiError(409, "AUTH", "Two-step login is already set up for this account.");
+    for (var i = 0; i < st.unverified.length; i++) { try { await sb().auth.mfa.unenroll({ factorId: st.unverified[i] }); } catch (e) { /* ignore */ } }
+    var r = await sb().auth.mfa.enroll({ factorType: "totp", issuer: "AAO Admin", friendlyName: "AAO admin " + new Date().toISOString().slice(0, 16) });
+    if (r.error) throw ApiError(400, "AUTH", authMessage(r.error));
+    return { factorId: r.data.id, qr: r.data.totp.qr_code, secret: r.data.totp.secret };
+  }
+  async function mfaVerify(factorId, code) {
+    var r = await sb().auth.mfa.challengeAndVerify({ factorId: factorId, code: String(code || "").replace(/\s+/g, "") });
+    if (r.error) {
+      var m = String(r.error.message || "");
+      if (/rate limit|too many/i.test(m)) throw ApiError(429, "AUTH", authMessage(r.error));
+      throw ApiError(400, "AUTH", "That code did not work. Type the newest 6-digit code from your app (it changes every 30 seconds). If it keeps failing, check that the time on your phone is set automatically.");
+    }
+    return true;
+  }
+  /* True when this page was opened from an email link (?code=), read before the library removes it from the address. */
+  function arrivedFromEmailLink() { return ARRIVED_WITH_CODE; }
 
   /* The visitor gave up on the reset: forget the flag and the temporary session. */
   async function cancelRecovery() {
@@ -1005,6 +1042,10 @@
     requestPasswordReset: requestPasswordReset,
     updatePassword: updatePassword,
     recoveryPending: recoveryPending,
+    mfaState: mfaState,
+    mfaEnroll: mfaEnroll,
+    mfaVerify: mfaVerify,
+    arrivedFromEmailLink: arrivedFromEmailLink,
     cancelRecovery: cancelRecovery,
     consumeEmailConfirmation: consumeEmailConfirmation,
     confirmationLinkFailed: confirmationLinkFailed, clearConfirmationLinkFailed: clearConfirmationLinkFailed, resendConfirmation: resendConfirmation,

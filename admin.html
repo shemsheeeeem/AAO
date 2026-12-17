@@ -90,6 +90,18 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 .app{border-left:3px solid rgba(255,255,255,.2);padding:4px 0 4px 12px;display:grid;gap:6px}
 .more{justify-self:start}
 @media (max-width:600px){.top .who{display:none}.brand-name{display:none}}
+/* Two-step login (staff accounts) */
+.code-card{text-align:left}
+.code-card h1{text-align:center}
+.code-card .steps{color:var(--muted);margin:0 0 16px;padding-left:1.3em}
+.code-card .steps li{margin:0 0 6px}
+.qr{display:block;width:200px;height:200px;margin:0 auto 12px;background:#fff;border-radius:12px;padding:10px}
+.code-form{display:grid;gap:8px;margin:16px 0 6px}
+.code-form label{font-weight:600}
+.code-form input{font:600 1.4rem/1 var(--body);letter-spacing:.3em;text-align:center;padding:.5em;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:#06162D;color:var(--ink);width:100%}
+.secret{display:block;margin:8px 0 0;padding:8px 10px;background:rgba(255,255,255,.06);border-radius:8px;font:600 .95rem/1.4 ui-monospace,Consolas,monospace;word-break:break-all;color:var(--ink)}
+.code-card details{margin-top:14px}
+.code-card details p{color:var(--muted);font-size:.92rem}
 </style>
 </head>
 <body>
@@ -149,13 +161,98 @@ function start(){
     var bk=$("#back");bk.textContent="Back to dashboard";bk.href="./#dashboard";
     var lo=$("#logout");lo.hidden=false;
     lo.onclick=function(){AAOApi.signOut().then(function(){try{sessionStorage.removeItem("aao_demo_user");}catch(e){}location.href="./#home";});};
+    if(u.role==="staff"){bk.textContent="Back to site";bk.href="./#home";secondStep(u);return;}
     if(u.isAdmin!==true){showState("Admin","This page is for AAO administrators.",["Back to dashboard","./#dashboard"]);return;}
     shell();
   }).catch(function(err){showState("Admin",errText(err),["Back to site","./#home"]);});
 }
 
+/* ---------- staff accounts: the 6-digit code (two-step login; job-board docs/PLAN-ADMIN-TWO-STEP.md) ----------
+   The database only lets a staff account act as an administrator after this login used the code, so these screens guide; they decide nothing. */
+function secondStep(u){
+  AAOApi.mfaState().then(function(st){
+    if(st.level==="aal2")return openWorkspace(u);
+    if(st.factorId)askCode(st.factorId);else setupCode();
+  }).catch(function(err){showState("Admin",errText(err),["Back to site","./#home"]);});
+}
+function openWorkspace(u){
+  if(u.isAdmin!==true){showState("Admin","Your staff account is not on the administrator list yet. Ask another AAO administrator to add it.",["Back to site","./#home"]);return;}
+  shell();
+}
+var LOST_PHONE='<details><summary>Lost your phone?</summary><p>Ask another AAO administrator to remove your two-step login in Supabase (Authentication, Users). Then log in again and set it up on your new phone.</p></details>';
+function codeFormHtml(button){
+  return '<form class="code-form" id="codeForm" novalidate>'+
+    '<label for="code">6-digit code</label>'+
+    '<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>'+
+    '<button class="btn btn-gold" type="submit">'+E(button)+'</button></form>'+
+    '<p class="note" id="codeNote" role="alert"></p>';
+}
+function bindCode(factorId,doneText){
+  var f=$("#codeForm"),inp=$("#code"),note=$("#codeNote"),btn=f.querySelector("button");
+  inp.focus();
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var code=inp.value.replace(/\s+/g,"");
+    if(!/^[0-9]{6}$/.test(code)){note.textContent="Type the 6 digits your app shows.";inp.focus();return;}
+    btn.disabled=true;note.textContent="Checking…";
+    AAOApi.mfaVerify(factorId,code).then(function(){
+      note.textContent=doneText;
+      return AAOApi.currentUser();
+    }).then(function(u2){if(u2)openWorkspace(u2);}).catch(function(err){
+      btn.disabled=false;inp.value="";inp.focus();note.textContent=errText(err);
+    });
+  });
+}
+function askCode(factorId){
+  app.innerHTML='<div class="state card code-card"><h1>Enter your code</h1>'+
+    '<p>Open your authenticator app and type the 6-digit code for AAO Admin.</p>'+
+    codeFormHtml("Continue")+LOST_PHONE+'</div>';
+  bindCode(factorId,"Opening the Admin page…");
+}
+/* Supabase gives the QR code as an SVG data address with raw characters; encode it so a "#" or quote inside cannot cut it short. Only images are shown. */
+function qrSrc(q){
+  q=String(q||"");
+  var m=/^data:image\/svg\+xml;(?:charset=)?utf-8,(<[\s\S]*)$/i.exec(q);
+  if(m)return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(m[1]);
+  return /^data:image\/(png|svg\+xml)[;,]/i.test(q)?q:"";
+}
+function setupCode(){
+  showState("Two-step login","Preparing your setup…");
+  AAOApi.mfaEnroll().then(function(en){
+    app.innerHTML='<div class="state card code-card"><h1>Set up two-step login</h1>'+
+      '<p>Admin accounts need a 6-digit code from your phone each time you log in. This takes about a minute.</p>'+
+      '<ol class="steps"><li>Install an authenticator app on your phone, for example Google Authenticator or Microsoft Authenticator.</li>'+
+      '<li>In the app, add an account and scan this QR code. If you have a second phone or tablet, scan it there too now, so losing one device does not lock you out.</li>'+
+      '<li>Type the 6-digit code the app shows.</li></ol>'+
+      (qrSrc(en.qr)?'<img class="qr" src="'+A(qrSrc(en.qr))+'" alt="QR code for setting up two-step login">':'')+
+      '<details><summary>Cannot scan? Type this key into the app instead</summary><code class="secret">'+E(en.secret)+'</code></details>'+
+      codeFormHtml("Turn on two-step login")+'</div>';
+    bindCode(en.factorId,"Two-step login is on. Opening the Admin page…");
+  }).catch(function(err){showState("Two-step login",errText(err),["Back to site","./#home"]);});
+}
+
+/* ---------- log out after 30 minutes without activity ---------- */
+var IDLE_MS=30*60*1000,lastActive=Date.now(),idleOn=false;
+function startIdleLogout(){
+  if(idleOn)return;
+  idleOn=true;
+  var mark=function(){lastActive=Date.now();};
+  ["pointerdown","keydown","scroll","touchstart"].forEach(function(ev){document.addEventListener(ev,mark,{passive:true,capture:true});});
+  var check=function(){
+    if(!idleOn||Date.now()-lastActive<IDLE_MS)return;
+    idleOn=false;
+    AAOApi.signOut().then(function(){
+      $("#logout").hidden=true;$("#who").textContent="";
+      showState("Logged out","You were logged out after 30 minutes without activity. Log in again to continue.",["Log in","./#login"]);
+    });
+  };
+  setInterval(check,30*1000);
+  document.addEventListener("visibilitychange",check);
+}
+
 /* ---------- the workspace ---------- */
 function shell(){
+  startIdleLogout();
   app.innerHTML=
     '<h1>Admin dashboard</h1>'+
     '<p class="lede">Pick a card to open that section.</p>'+
