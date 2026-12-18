@@ -211,6 +211,7 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
         state.candidate = { name: n, email: e };
       }
       state.startedAt = new Date().toISOString();
+      if (window.AAO_TEST_STARTED) state.flags.attempt = window.AAO_TEST_STARTED();
       endsAt = Date.now() + CONFIG.minutes * 60000;
       window.addEventListener("beforeunload", beforeUnload);
       timer = setInterval(tick, 500);

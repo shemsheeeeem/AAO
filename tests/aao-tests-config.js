@@ -200,6 +200,36 @@
     };
   }
 
+  /* The server keeps the time of the two timed tests (AAO decision 97). The page calls this when the VA presses Start and puts the
+     returned id in its flags. It runs in the background: the test never waits for it and never shows an error. Without an answer it tries
+     again for about a minute (the same id counts once); after that staff simply see "Start not recorded". */
+  window.AAO_TEST_STARTED = function () {
+    if (!base || role !== "test" || kind === "disc") return undefined;
+    var b, id;
+    try { b = crypto.getRandomValues(new Uint8Array(16)); } catch (e) { return undefined; }
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    id = Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join("").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
+    var waits = [2, 5, 10, 20, 25];
+    (function send() {
+      function again() { if (waits.length) setTimeout(send, waits.shift() * 1000); }
+      try {
+        fetch(base + "/" + kind + "/start", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", Authorization: "Bearer " + window.AAO_TOKEN() }, body: JSON.stringify({ attempt: id }) })
+          .then(function (res) { if (res.status >= 500) again(); }, again);
+      } catch (e) { again(); }
+    })();
+    return id;
+  };
+
+  /* Staff pages: the server's notes about time, in words. warn = things to look at; time = the time used, or "". Older results have none. */
+  window.AAO_TIME_NOTES = function (f) {
+    f = f || {};
+    var warn = [];
+    if (f.serverOverLimit) warn.push("Over the time limit");
+    if (f.serverStarts > 1) warn.push("Started " + Number(f.serverStarts) + " times");
+    if (f.serverNoStart) warn.push("Start not recorded");
+    return { warn: warn, time: typeof f.serverSeconds === "number" ? "Server time: " + Math.round(f.serverSeconds / 60) + " min" : "" };
+  };
+
   if (role === "test") {
     window.AAO_CONFIG = {
       submitUrl: base ? base + "/" + kind : "",
