@@ -5995,7 +5995,7 @@ var FAQ_GROUPS=[
   ["What does Amazing Assistants Online actually do?","AAO matches business owners with pre-vetted virtual assistants. You tell us what you need, meet the assistants we match you with, interview the ones you like and hire. Behind it, a dedicated AAO team onboards, reviews and supports you, so you’re not left on your own."],
   ["Who is AAO for?","Small business owners and service professionals who are carrying too much alone. If the inbox, the invoices and the follow-ups are crowding out the work you started your business to do, you’re who we had in mind."],
   ["What can a virtual assistant help me with?","Administrative support, customer support, marketing and social media, writing and content, design, web and technical work, video production, AI-assisted services, finance and bookkeeping, and legal support. Browse by field to meet the assistants who do that work every day."],
-  ["Do I need an account to look around?","No. Browse assistant profiles and featured video introductions freely. Create an account to be matched with assistants, and become a member when you’re ready to message them, interview them and hire."]
+  ["Do I need an account to look around?","You can browse assistant overviews without one. To see full profiles, create an account. An account also gets you matched with assistants, and members can message, interview and hire."]
  ]],
  ["Hiring on AAO",[
   ["How do I get started?","Create an account and tell us about your business. Our team reviews your details and confirms your account. Then tell us what you need, meet the pre-vetted assistants we match you with, interview the ones you like and make your hire. Our operations team stays available once the work begins."],
@@ -6593,7 +6593,7 @@ V["forgot-password"].init = function(){
     setNote(note,"<strong>Sending…</strong>",false);
     check.run(function(t){return AAOApi.requestPasswordReset(email,t);}).then(function(){
       /* The same message whether or not an account exists, so this page never reveals who has an account. */
-      setNote(note,"<strong>Check your email.</strong>If an account exists for "+AAOApi.esc(email)+", we sent a link to choose a new password. Open it in <strong>this same browser</strong>. It expires in 1 hour.",false);
+      setNote(note,"<strong>Check your email.</strong>If an account exists for "+AAOApi.esc(email)+", we sent a link to choose a new password. Open it in <strong style='display:inline'>this same browser</strong>. It expires in 1 hour.",false);
       setTimeout(function(){busy=false;btn.disabled=false;},60000);
     }).catch(function(err){
       busy=false;btn.disabled=false;
@@ -8777,6 +8777,9 @@ function render(){
   var ap=$("#app");ap.classList.remove("vin");if(h!=="home"){void ap.offsetWidth;ap.classList.add("vin");}
   motion();
   if(API_ON){var dt=document.createElement("textarea");dt.innerHTML=title;title=dt.value;} /* titles contain API text that was HTML-escaped for the page body */
+  /* These two pages can open without a working email link. The tab then says what the page says. */
+  if(h==="email-confirmed"&&(!API_ON||!AAOApi.emailConfirmed()))title="Nothing to confirm here | AAO";
+  if(h==="reset-password"&&(!API_ON||!AAOApi.recoveryPending()))title="This link has expired | AAO";
   document.title=title;
   syncAuthNav();
   msgAlertsPaint();
