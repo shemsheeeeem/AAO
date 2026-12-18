@@ -11,17 +11,18 @@
     return !!(cfg.apiBase && cfg.supabaseUrl && cfg.supabaseAnonKey);
   }
 
-  /* Resolves once the page (and the Supabase script at the end of the body) has loaded. */
+  /* Resolves once the page's scripts (the Supabase one is at the end of the body) have run. It does not wait for pictures. */
   var loaded = new Promise(function (resolve) {
-    if (document.readyState === "complete") resolve();
-    else window.addEventListener("load", function () { resolve(); });
+    if (document.readyState !== "loading") resolve();
+    else document.addEventListener("DOMContentLoaded", function () { resolve(); });
   });
 
+  var AUTH_KEY = "aao-job-board-auth"; /* where the Supabase library keeps the login in this browser */
   function sb() {
     if (client) return client;
     if (!window.supabase || !window.supabase.createClient) throw new Error("Supabase library did not load.");
     client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
-      auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: "aao-job-board-auth" }
+      auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: AUTH_KEY }
     });
     /* Registered right away, before the library finishes reading the ?code= in the address: that is when it announces a password reset. Only a flag is set here (no auth calls inside the callback). */
     client.auth.onAuthStateChange(function (event) {
@@ -115,6 +116,12 @@
     try { localStorage.removeItem(SIGNUP_KEY); } catch (e) { /* ignore */ }
     try { sessionStorage.setItem(CONFIRMED_KEY, "1"); } catch (e) { /* ignore */ }
     return true;
+  }
+  /* True only when this visit is certainly a guest's: no saved login, and not from an email link or in the middle of a password reset.
+     The home page is then drawn without waiting for the login library. When in doubt: false, and the page waits for the real check. */
+  function certainlyGuest() {
+    if (ARRIVED_WITH_CODE || ARRIVED_VERIFIED || LINK_ERROR || LINK_TYPE || recoveryPending() || confirmationLinkFailed()) return false;
+    try { return localStorage.getItem(AUTH_KEY) === null && sessionStorage.getItem(CONFIRMED_KEY) === null; } catch (e) { return false; }
   }
   /* The role (client or va) the person last signed up or logged in as, so the login page can preselect it. Not sensitive; this browser only. */
   var ROLE_KEY = "aao_last_role";
@@ -317,10 +324,10 @@
   }
 
   async function loadCatalog(fresh) {
-    var t = await call("GET", "/talent-types", undefined, { fresh: fresh });
-    types = (t.data || []).map(function (x) { return { id: x.id, name: x.name }; });
-    var res = await Promise.all([paged("/talent", fresh), paged("/jobs", fresh)]);
-    return { talent: res[0].map(talentFromApi), jobs: res[1].map(jobFromApi) };
+    /* All three at once: the lists do not need the types, so waiting for them first only made every page slower. */
+    var res = await Promise.all([call("GET", "/talent-types", undefined, { fresh: fresh }), paged("/talent", fresh), paged("/jobs", fresh)]);
+    types = (res[0].data || []).map(function (x) { return { id: x.id, name: x.name }; });
+    return { talent: res[1].map(talentFromApi), jobs: res[2].map(jobFromApi) };
   }
 
   /* A job the signed-in employer just posted (owner response) in the shape the job screens use. */
@@ -1029,6 +1036,7 @@
     postJob: postJob,
     enabled: enabled,
     ready: function () { return loaded; },
+    certainlyGuest: certainlyGuest,
     esc: esc,
     startLabel: function (v) { return START_LABEL[v] || ""; },
     escAttr: escAttr,
