@@ -90,6 +90,25 @@ details summary{cursor:pointer;color:var(--muted);font-size:.9rem}
 .app{border-left:3px solid rgba(255,255,255,.2);padding:4px 0 4px 12px;display:grid;gap:6px}
 .more{justify-self:start}
 @media (max-width:600px){.top .who{display:none}.brand-name{display:none}}
+/* Two-step login (staff accounts) */
+.code-card{text-align:left}
+.code-card h1{text-align:center}
+.code-card .steps{color:var(--muted);margin:0 0 16px;padding-left:1.3em}
+.code-card .steps li{margin:0 0 6px}
+.qr{display:block;width:200px;height:200px;margin:0 auto 12px;background:#fff;border-radius:12px;padding:10px}
+.code-form{display:grid;gap:8px;margin:16px 0 6px}
+.code-form label{font-weight:600}
+[hidden]{display:none!important}
+.login-form{display:grid;gap:8px;margin:16px 0 6px;text-align:left}
+.login-form label{font-weight:600}
+.login-form input{font:inherit;padding:.6em .8em;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:#06162D;color:var(--ink);width:100%}
+.login-form .btn{margin-top:8px}
+.login-check{position:absolute}
+.login-check.is-open{position:static;min-height:65px}
+.code-form input{font:600 1.4rem/1 var(--body);letter-spacing:.3em;text-align:center;padding:.5em;border-radius:10px;border:1px solid rgba(255,255,255,.3);background:#06162D;color:var(--ink);width:100%}
+.secret{display:block;margin:8px 0 0;padding:8px 10px;background:rgba(255,255,255,.06);border-radius:8px;font:600 .95rem/1.4 ui-monospace,Consolas,monospace;word-break:break-all;color:var(--ink)}
+.code-card details{margin-top:14px}
+.code-card details p{color:var(--muted);font-size:.92rem}
 </style>
 </head>
 <body>
@@ -144,18 +163,193 @@ function showState(title,text,link){
 function start(){
   if(!window.AAOApi||!AAOApi.enabled()){showState("Admin","The admin page works on the live site only (it needs the AAO backend).",["Back to site","./#home"]);return;}
   AAOApi.currentUser().then(function(u){
-    if(!u){showState("Sign in first","Log in on the main site with your administrator account, then open this page again.",["Log in","./#login"]);return;}
+    if(!u){loginForm();return;}
     $("#who").textContent=u.email||"";
     var bk=$("#back");bk.textContent="Back to dashboard";bk.href="./#dashboard";
     var lo=$("#logout");lo.hidden=false;
     lo.onclick=function(){AAOApi.signOut().then(function(){try{sessionStorage.removeItem("aao_demo_user");}catch(e){}location.href="./#home";});};
+    if(u.role==="staff"){bk.textContent="Back to site";bk.href="./#home";secondStep(u);return;}
     if(u.isAdmin!==true){showState("Admin","This page is for AAO administrators.",["Back to dashboard","./#dashboard"]);return;}
     shell();
   }).catch(function(err){showState("Admin",errText(err),["Back to site","./#home"]);});
 }
 
+/* ---------- admin log in: email and password only (no assistant/client choice); then start() decides, as for a session from the main site ---------- */
+var turnstileLoading=null;
+function loadTurnstile(){
+  if(window.turnstile)return Promise.resolve(window.turnstile);
+  if(!turnstileLoading)turnstileLoading=new Promise(function(resolve,reject){
+    var s=document.createElement("script");
+    s.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async=true;s.defer=true;
+    s.onload=function(){resolve(window.turnstile);};
+    s.onerror=function(){turnstileLoading=null;reject(new Error("The verification could not be loaded."));};
+    document.head.appendChild(s);
+  });
+  return turnstileLoading;
+}
+/* The same human check as the main Log in page (only when a Turnstile site key is configured). */
+function loginCheck(slot){
+  var siteKey=AAOApi.turnstileSiteKey(),id=null,tok="",asked=false,told=false,failed=false,waiting=null;
+  function settle(){var w=waiting;waiting=null;if(w)w();}
+  function begin(){
+    failed=false;
+    loadTurnstile().then(function(t){
+      if(id!==null||!document.body.contains(slot))return;
+      id=t.render(slot,{sitekey:siteKey,action:"login",appearance:"interaction-only",
+        callback:function(v){tok=v;asked=false;failed=false;settle();},
+        "expired-callback":function(){tok="";},
+        "error-callback":function(){tok="";failed=true;settle();return true;},
+        "before-interactive-callback":function(){asked=true;slot.classList.add("is-open");settle();}});
+    }).catch(function(){failed=true;settle();});
+  }
+  function token(){
+    if(!siteKey)return Promise.resolve("");
+    if(failed&&id===null)begin();
+    return new Promise(function(resolve,reject){
+      var timer;
+      function decide(){
+        clearTimeout(timer);waiting=null;
+        if(!tok&&asked&&!told){told=true;reject(new Error("Please complete the verification, then try again."));return;}
+        var v=tok;tok="";resolve(v);
+      }
+      if(tok||asked||failed)decide();
+      else{waiting=decide;timer=setTimeout(decide,6000);}
+    });
+  }
+  function next(){
+    tok="";asked=false;told=false;slot.classList.remove("is-open");
+    if(id!==null&&window.turnstile){try{window.turnstile.reset(id);}catch(e){}}
+  }
+  if(siteKey)begin();
+  return {run:function(send){
+    return token().then(function(t){
+      return send(t).then(function(v){if(siteKey)next();return v;},function(e){if(siteKey)next();throw e;});
+    });
+  }};
+}
+function loginForm(){
+  app.innerHTML='<div class="state card"><h1>Admin log in</h1>'+
+    '<p>For AAO staff only. Assistants and clients log in on the main site.</p>'+
+    '<form class="login-form" id="loginForm" novalidate>'+
+    '<label for="le">Email</label><input id="le" name="email" type="email" autocomplete="username" required>'+
+    '<label for="lp">Password</label><input id="lp" name="password" type="password" autocomplete="current-password" required>'+
+    '<div class="login-check" id="lcheck"></div>'+
+    '<button class="btn btn-gold" type="submit">Log in</button></form>'+
+    '<p class="note" id="loginNote" role="alert"></p>'+
+    '<p><a href="./#forgot-password">Forgot your password?</a></p></div>';
+  var f=$("#loginForm"),em=$("#le"),pw=$("#lp"),note=$("#loginNote"),btn=f.querySelector("button"),check=loginCheck($("#lcheck"));
+  em.focus();
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    if(btn.disabled)return;
+    var email=(em.value||"").trim().toLowerCase(),pwd=pw.value||"";
+    if(!/\S+@\S+\.\S+/.test(email)||!pwd){note.textContent="Enter your email and password.";return;}
+    btn.disabled=true;note.textContent="Logging in…";
+    check.run(function(t){return AAOApi.signIn(email,pwd,t);}).then(function(u){
+      if(!u)throw new Error("Could not log in. Check your email and password.");
+      if(u.role!=="staff"&&u.isAdmin!==true){
+        /* An assistant or client account: log it out again and send it to the main site. */
+        return AAOApi.signOut().then(function(){
+          try{sessionStorage.removeItem("aao_demo_user");}catch(x){}
+          showState("Admin log in","This page is for AAO staff. Assistants and clients log in on the main site.",["Go to the main site","./#home"]);
+        });
+      }
+      start();
+    }).catch(function(err){
+      btn.disabled=false;pw.value="";pw.focus();
+      var m=(err&&err.message)||"";
+      note.textContent=/do not match/i.test(m)||!m?"Could not log in. Check your email and password.":m;
+    });
+  });
+}
+
+/* ---------- staff accounts: the 6-digit code (two-step login; job-board docs/PLAN-ADMIN-TWO-STEP.md) ----------
+   The database only lets a staff account act as an administrator after this login used the code, so these screens guide; they decide nothing. */
+function secondStep(u){
+  AAOApi.mfaState().then(function(st){
+    if(st.level==="aal2")return openWorkspace(u);
+    if(st.factorId)askCode(st.factorId);else setupCode();
+  }).catch(function(err){showState("Admin",errText(err),["Back to site","./#home"]);});
+}
+function openWorkspace(u){
+  if(u.isAdmin!==true){showState("Admin","Your staff account is not on the administrator list yet. Ask another AAO administrator to add it.",["Back to site","./#home"]);return;}
+  shell();
+}
+var LOST_PHONE='<details><summary>Lost your phone?</summary><p>Ask another AAO administrator to remove your two-step login in Supabase (Authentication, Users). Then log in again and set it up on your new phone.</p></details>';
+function codeFormHtml(button){
+  return '<form class="code-form" id="codeForm" novalidate>'+
+    '<label for="code">6-digit code</label>'+
+    '<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>'+
+    '<button class="btn btn-gold" type="submit">'+E(button)+'</button></form>'+
+    '<p class="note" id="codeNote" role="alert"></p>';
+}
+function bindCode(factorId,doneText){
+  var f=$("#codeForm"),inp=$("#code"),note=$("#codeNote"),btn=f.querySelector("button");
+  inp.focus();
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var code=inp.value.replace(/\s+/g,"");
+    if(!/^[0-9]{6}$/.test(code)){note.textContent="Type the 6 digits your app shows.";inp.focus();return;}
+    btn.disabled=true;note.textContent="Checking…";
+    AAOApi.mfaVerify(factorId,code).then(function(){
+      note.textContent=doneText;
+      return AAOApi.currentUser();
+    }).then(function(u2){if(u2)openWorkspace(u2);}).catch(function(err){
+      btn.disabled=false;inp.value="";inp.focus();note.textContent=errText(err);
+    });
+  });
+}
+function askCode(factorId){
+  app.innerHTML='<div class="state card code-card"><h1>Enter your code</h1>'+
+    '<p>Open your authenticator app and type the 6-digit code for AAO Admin.</p>'+
+    codeFormHtml("Continue")+LOST_PHONE+'</div>';
+  bindCode(factorId,"Opening the Admin page…");
+}
+/* Supabase gives the QR code as an SVG data address with raw characters; encode it so a "#" or quote inside cannot cut it short. Only images are shown. */
+function qrSrc(q){
+  q=String(q||"");
+  var m=/^data:image\/svg\+xml;(?:charset=)?utf-8,(<[\s\S]*)$/i.exec(q);
+  if(m)return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(m[1]);
+  return /^data:image\/(png|svg\+xml)[;,]/i.test(q)?q:"";
+}
+function setupCode(){
+  showState("Two-step login","Preparing your setup…");
+  AAOApi.mfaEnroll().then(function(en){
+    app.innerHTML='<div class="state card code-card"><h1>Set up two-step login</h1>'+
+      '<p>Admin accounts need a 6-digit code from your phone each time you log in. This takes about a minute.</p>'+
+      '<ol class="steps"><li>Install an authenticator app on your phone, for example Google Authenticator or Microsoft Authenticator.</li>'+
+      '<li>In the app, add an account and scan this QR code. If you have a second phone or tablet, scan it there too now, so losing one device does not lock you out.</li>'+
+      '<li>Type the 6-digit code the app shows.</li></ol>'+
+      (qrSrc(en.qr)?'<img class="qr" src="'+A(qrSrc(en.qr))+'" alt="QR code for setting up two-step login">':'')+
+      '<details><summary>Cannot scan? Type this key into the app instead</summary><code class="secret">'+E(en.secret)+'</code></details>'+
+      codeFormHtml("Turn on two-step login")+'</div>';
+    bindCode(en.factorId,"Two-step login is on. Opening the Admin page…");
+  }).catch(function(err){showState("Two-step login",errText(err),["Back to site","./#home"]);});
+}
+
+/* ---------- log out after 30 minutes without activity ---------- */
+var IDLE_MS=30*60*1000,lastActive=Date.now(),idleOn=false;
+function startIdleLogout(){
+  if(idleOn)return;
+  idleOn=true;
+  var mark=function(){lastActive=Date.now();};
+  ["pointerdown","keydown","scroll","touchstart"].forEach(function(ev){document.addEventListener(ev,mark,{passive:true,capture:true});});
+  var check=function(){
+    if(!idleOn||Date.now()-lastActive<IDLE_MS)return;
+    idleOn=false;
+    AAOApi.signOut().then(function(){
+      $("#logout").hidden=true;$("#who").textContent="";
+      showState("Logged out","You were logged out after 30 minutes without activity. Log in again to continue.",["Log in","admin.html"]);
+    });
+  };
+  setInterval(check,30*1000);
+  document.addEventListener("visibilitychange",check);
+}
+
 /* ---------- the workspace ---------- */
 function shell(){
+  startIdleLogout();
   app.innerHTML=
     '<h1>Admin dashboard</h1>'+
     '<p class="lede">Pick a card to open that section.</p>'+

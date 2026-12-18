@@ -6495,6 +6495,7 @@ V.login.init = function(){
       setLoginBusy(true);
       check.run(function(t){return AAOApi.signIn(email,pwd,t);}).then(function(u){
         if(!u){setNote(note,"<strong>Could not log in.</strong>Please try again.",true);return;}
+        if(u.role==="staff"){location.href="admin.html";return new Promise(function(){});} /* AAO staff account: the Admin page asks for the 6-digit code */
         if(u.role!==want){setNote(note,"<strong>Role mismatch.</strong>That account is a "+u.label.toLowerCase()+". Switch the role toggle and try again.",true);return AAOApi.signOut();}
         AAOApi.rememberRole(u.role);
         setDemoUser(u);
@@ -8901,7 +8902,9 @@ if(API_ON){
     });
   }).then(function(){
     return Promise.all([
-      AAOApi.currentUser().then(function(u){if(u){setDemoUser(u);return AAOApi.refreshMine(u);}clearDemoUser();}).catch(function(){clearDemoUser();}),
+      AAOApi.currentUser().then(function(u){
+        if(u&&u.role==="staff"&&!AAOApi.recoveryPending()&&!AAOApi.arrivedFromEmailLink()){location.replace("admin.html");return new Promise(function(){});} /* AAO staff account: Admin page only */
+        if(u){setDemoUser(u);return u.role==="staff"?null:AAOApi.refreshMine(u);}clearDemoUser();}).catch(function(){clearDemoUser();}),
       AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){catalogFailed=true;console.warn("AAO: could not load listings",e);})
     ]);
   }).then(function(){clearTimeout(bootTimer);render();initBugBar();});
