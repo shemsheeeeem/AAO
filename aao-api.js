@@ -339,8 +339,9 @@
     });
   }
 
+  /* Full profiles are for logged-in people: the login goes with the request, and the browser keeps no copy. */
   async function loadTalent(id) {
-    var r = await call("GET", "/talent/" + encodeURIComponent(id));
+    var r = await call("GET", "/talent/" + encodeURIComponent(id), undefined, { auth: true, fresh: true });
     return talentDetailFrom(r.data);
   }
   async function loadJob(id) {
