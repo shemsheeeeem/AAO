@@ -23,6 +23,10 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="messaging.css">
+<script>
+/* Home page only: fetch the main picture straight away instead of after the page is drawn. */
+if(/^#?(home)?$/.test(location.hash)){var hp=document.createElement("link");hp.rel="preload";hp.as="image";hp.href="assets/hero-still.webp";hp.setAttribute("fetchpriority","high");document.head.appendChild(hp);}
+</script>
 <style>
 :root{
   --navy-950:#020F20; --navy-900:#031A36; --navy-800:#06244A; --navy-700:#0B3262;
@@ -261,6 +265,7 @@ html:has(body.has-bugbar){scroll-padding-bottom:80px}
 .boot-load{min-height:72vh;display:flex;align-items:center;justify-content:center;gap:12px;color:#9DB0CE;font-size:1rem}
 .boot-load i{width:18px;height:18px;border-radius:50%;border:2px solid rgba(157,176,206,.35);border-top-color:#DDBB68;animation:bootspin .8s linear infinite}
 @keyframes bootspin{to{transform:rotate(360deg)}}
+.boot-load.va-wait{grid-column:1/-1;min-height:420px}
 @media (prefers-reduced-motion:reduce){.boot-load i{animation:none}}
 body.booting .foot{visibility:hidden}
 .sec-surface{background:var(--surface)}
@@ -3340,6 +3345,18 @@ setInterval(function(){
 function scrollMode(){return matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth";}
 /* Live mode: true when the public lists could not be loaded at the start, so an empty list is not mistaken for "no results". */
 var catalogFailed=false;
+/* Live mode, first load: listsPending until the public lists arrive; listsGate while only the home page may be drawn without them. */
+var listsPending=false,listsGate=false;
+var BOOT_LOADING='<div class="boot-load" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Loading…</span></div>';
+function homeVaCards(){return TALENT.slice(0,5).map(talentCard).join("");}
+/* The home page was drawn before the lists arrived: fill only its assistants row, so nothing else restarts or jumps. */
+function fillHomeVa(){
+  var t=$("#homeVaTrack");if(!t)return;
+  t.innerHTML=homeVaCards();
+  if(t.classList.contains("entries")){if(t.classList.contains("go"))stagger(t);else prepEntries(t);}
+  initHomeVaCarousel();
+  if(window.ScrollTrigger)window.ScrollTrigger.refresh();
+}
 function catalogRetry(box){
   loadFailed(box,'<h3>We could not load this.</h3>',function(){reloadCatalog().then(render);});
 }
@@ -4639,7 +4656,7 @@ V.home = function(){
     '<div class="sec-head tall"><h2>Your Next Great Team Member Could Be Right Here.</h2><div><p>Get to know AAO’s virtual assistants. Explore their skills, experience and video introductions, then interview the people who stand out. You decide who’s the right fit, and you decide when.</p><p>You’ve put so much into building your business. You deserve people who understand your priorities, take initiative, and care about the work you’re doing together. Choose the kind of support you need and meet assistants who do that work every day.</p></div></div>'+
     '<div class="col-head"><h3>Virtual assistants</h3><a class="textlink" href="#talent">Browse all profiles</a></div>'+
     '<div class="va-carousel" id="homeVaCarousel">'+
-      '<div class="grid va-track" id="homeVaTrack">'+TALENT.slice(0,5).map(talentCard).join("")+'</div>'+
+      '<div class="grid va-track" id="homeVaTrack">'+(listsPending?'<div class="boot-load va-wait"><i aria-hidden="true"></i><span>Loading…</span></div>':homeVaCards())+'</div>'+
       '<div class="va-nav" role="group" aria-label="Browse featured assistants">'+
         '<button type="button" class="va-btn va-prev" aria-label="Previous assistant">Previous</button>'+
         '<p class="va-status" aria-live="polite"><span class="va-cur">1</span> / <span class="va-total">5</span></p>'+
@@ -8704,6 +8721,16 @@ function render(){
   if(h==="logout"){clearDemoUser();if(API_ON)AAOApi.signOut();h="home";current="home";try{history.replaceState(null,"","#home");}catch(e){}}
   /* Live mode: someone who arrived from a password-reset email must choose a new password before using the site (signing out or cancelling ends this). */
   if(API_ON&&AAOApi.recoveryPending()&&h!=="reset-password"){h="reset-password";current="reset-password";try{history.replaceState(null,"","#reset-password");}catch(e){}}
+  /* First load, lists still on their way: every page except home waits for them, as before. The start-up code draws it when they arrive. */
+  if(listsGate&&h!=="home"){
+    closeVideo();
+    if(highlightStackOff){highlightStackOff();highlightStackOff=null;}
+    $("#app").innerHTML=BOOT_LOADING;
+    document.body.classList.add("booting");
+    closeMenu();
+    window.scrollTo(0,0);
+    return;
+  }
   var view,arg,key=h,title;
   var needsAuth=h==="admin"||h==="dashboard"||h==="post-job"||h.indexOf("edit-job-")===0||h==="va-profile"||h==="va-applications"||h==="va-saved"||h==="va-settings"||(API_ON&&h==="business-details")||h==="messages"||h.indexOf("messages-")===0;
   if(needsAuth&&!getDemoUser()){h="login";key="login";}
@@ -8898,11 +8925,18 @@ initAcctMenu();
 if(API_ON){
   /* Live mode: restore the real session and load real data first (never block the page for more than 4 seconds). */
   var appBox=$("#app");
-  if(appBox&&!appBox.firstChild)appBox.innerHTML='<div class="boot-load" role="status" aria-live="polite"><i aria-hidden="true"></i><span>Loading…</span></div>';
+  if(appBox&&!appBox.firstChild)appBox.innerHTML=BOOT_LOADING;
   document.body.classList.add("booting");
   if(AAOApi.betaMode())document.body.classList.add("beta"); /* Beta tag (aao-config.js betaMode) */
-  var bootShown=false;
-  var bootTimer=setTimeout(function(){bootShown=true;render();},4000);
+  var homeDrawn=false,bootLate=false;
+  var bootTimer=setTimeout(function(){bootLate=true;listsGate=false;if(!(homeDrawn&&currentRoute()==="home"))render();},4000);
+  /* The public lists need no login, so they are asked for at once, next to the session check. */
+  listsPending=true;
+  var listsReady=AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){catalogFailed=true;console.warn("AAO: could not load listings",e);}).then(function(){
+    listsPending=false;
+    if(homeDrawn&&currentRoute()==="home"&&document.querySelector("#homeVaTrack .va-wait"))fillHomeVa();
+  });
+  if(currentRoute()==="home"&&AAOApi.certainlyGuest()){clearDemoUser();listsGate=true;homeDrawn=true;render();}
   AAOApi.ready().then(function(){
     /* Arrived from the confirmation email? Show the "confirmed" page instead of dropping the person on the home page signed in. */
     return AAOApi.consumeEmailConfirmation().catch(function(){return false;}).then(function(confirmed){
@@ -8910,13 +8944,19 @@ if(API_ON){
       else if(confirmed){clearDemoUser();current="email-confirmed";try{history.replaceState(null,"",location.pathname+"#email-confirmed");}catch(e){}}
     });
   }).then(function(){
-    return Promise.all([
-      AAOApi.currentUser().then(function(u){
+    return AAOApi.currentUser().then(function(u){
         if(u&&u.role==="staff"&&!AAOApi.recoveryPending()&&!AAOApi.arrivedFromEmailLink()){location.replace("admin.html");return new Promise(function(){});} /* AAO staff account: Admin page only */
-        if(u){setDemoUser(u);return u.role==="staff"?null:AAOApi.refreshMine(u);}clearDemoUser();}).catch(function(){clearDemoUser();}),
-      AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){catalogFailed=true;console.warn("AAO: could not load listings",e);})
-    ]);
-  }).then(function(){clearTimeout(bootTimer);render();initBugBar();});
+        if(u){setDemoUser(u);return u.role==="staff"?null:AAOApi.refreshMine(u);}clearDemoUser();}).catch(function(){clearDemoUser();});
+  }).then(function(){
+    /* The home page needs the lists only for its assistants row: draw it now and fill that row when they arrive. */
+    if(homeDrawn&&getDemoUser())homeDrawn=false; /* logged in after all: draw it again for them */
+    if(!homeDrawn&&listsPending&&currentRoute()==="home"){listsGate=!bootLate;homeDrawn=true;render();}
+    return listsReady;
+  }).then(function(){
+    clearTimeout(bootTimer);listsGate=false;
+    if(!(homeDrawn&&currentRoute()==="home"))render();
+    initBugBar();
+  });
 }else{
   render();
 }
