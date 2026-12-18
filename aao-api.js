@@ -658,8 +658,14 @@
   /* ---------- the employer's own jobs ---------- */
   async function myJobs() {
     try {
-      var r = await call("GET", "/me/jobs?limit=50", undefined, { auth: true, fresh: true });
-      return r.data || [];
+      var out = [], offset = 0;
+      for (var i = 0; i < 10; i++) { /* every job, 50 at a time, so older open jobs can still be closed (at most 500) */
+        var r = await call("GET", "/me/jobs?limit=50" + (offset ? "&offset=" + offset : ""), undefined, { auth: true, fresh: true });
+        out = out.concat(r.data || []);
+        if (!r.meta || !r.meta.has_more) break;
+        offset = r.meta.next_offset;
+      }
+      return out;
     } catch (e) {
       if (e.status === 404) return []; /* no employer profile yet */
       throw e;
