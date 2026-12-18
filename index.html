@@ -6332,11 +6332,12 @@ function syncAuthNav(){
   var authLinks=document.querySelectorAll('.nav [data-nav="auth"]');
   var vaLinks=document.querySelectorAll('.nav [data-nav="auth-va"]');
   var adminLinks=document.querySelectorAll('.nav [data-nav="admin"]');
-  Array.prototype.forEach.call(adminLinks,function(el){el.hidden=!(API_ON&&u&&u.isAdmin===true);});
+  var isStaff=!!(u&&u.role==="staff"); /* AAO staff account (e.g. while choosing a new password): only the Admin link and Log out */
+  Array.prototype.forEach.call(adminLinks,function(el){el.hidden=!(API_ON&&u&&(u.isAdmin===true||isStaff));});
   var isVa=!!(u&&u.role==="va");
   if(talentLink){talentLink.textContent=isVa?"Jobs":"Assistants";talentLink.setAttribute("href",isVa?"#jobs":"#talent");talentLink.setAttribute("data-r",isVa?"jobs":"talent");}
   Array.prototype.forEach.call(guestLinks,function(el){el.hidden=!!u;});
-  Array.prototype.forEach.call(authLinks,function(el){el.hidden=!u;});
+  Array.prototype.forEach.call(authLinks,function(el){el.hidden=!u||isStaff;});
   Array.prototype.forEach.call(vaLinks,function(el){el.hidden=!isVa;});
   if(isVa){
     var profile=loadVaProfile(u);
@@ -6354,6 +6355,14 @@ function syncAuthNav(){
   }
   closeAcctMenu();
   if(!loginLink||!cta)return;
+  if(isStaff){
+    loginLink.hidden=true;
+    cta.hidden=false;
+    cta.href="#logout";
+    cta.setAttribute("data-auth-cta","1");
+    cta.textContent="Log out";
+    return;
+  }
   loginLink.hidden=false;
   cta.hidden=false;
   if(u){
