@@ -1635,6 +1635,8 @@ details.fold>summary:focus{outline:none}
 .dash .btn-line{color:#fff;border-color:rgba(255,255,255,.34);background:transparent}
 .dash .btn-line:hover{border-color:#fff;background:rgba(255,255,255,.08);color:#fff}
 .dash-note{margin:16px 0 0;font-size:.9rem;color:#8DB4EA}
+.dash-group{margin:18px 0 0;font:700 .78rem var(--body);letter-spacing:.08em;text-transform:uppercase;color:#8DB4EA}
+#app .dash-person span b,#app .dash-row span b{color:#DDBB68;font-weight:700}
 .retry-btn{appearance:none;min-height:44px;padding:8px 18px;margin:6px 0;border:1.5px solid currentColor;border-radius:999px;background:transparent;color:inherit;font:600 .9rem var(--body);cursor:pointer}
 .retry-btn:hover{text-decoration:underline}.retry-btn:disabled{opacity:.6;cursor:default}
 .contact-warn{display:block;margin:6px 0 0;padding:8px 12px;border-radius:8px;background:#FFF1F1;border:1px solid #E9A3A3;color:#8A1C1C;font:500 .88rem/1.45 var(--body)}
@@ -6709,7 +6711,7 @@ V.dashboardLive = function(){
     :(freeOver?'<div class="dash-free over" role="status"><strong>Your 3 free months ended on '+E(freeEnd)+'.</strong><span>Choose a membership to keep messaging, interviewing and hiring. Browsing and posting jobs stay free. <a href="#membership">See membership</a></span></div>':'');
   return '<section class="dash"><div class="wrap">'+
     '<div class="dash-head"><div><div class="dash-badge"><em>Client desk</em></div><h1>Welcome back, '+first+'.</h1><p>'+(freeOn?"Your free membership is on. Message assistants and hire when you’re ready.":(memOn?"Membership is active. Message assistants and hire when you’re ready.":"Browse is free. Unlock membership to message, interview, and hire."))+'</p></div>'+
-    '<div class="dash-actions"><a class="btn '+(memOn?"btn-gold":"btn-navy")+'" href="#talent">Find assistants</a><a class="btn btn-line" href="#post-job">Post a job</a>'+memAct+'<a class="btn btn-line" href="#business-details">Business details</a><a class="btn btn-line" href="#logout">Log out</a></div></div>'+
+    '<div class="dash-actions"><a class="btn '+(memOn?"btn-gold":"btn-navy")+'" href="#talent">Find assistants</a><a class="btn btn-line" href="#post-job">Post a job</a>'+memAct+'<a class="btn btn-line" href="#business-details">Business details</a></div></div>'+
     '<div class="dash-toast" id="dtoast" role="status"></div>'+
     freeNote+
     '<div class="dash-stats"><div class="dash-stat"><strong id="dl-open">…</strong><span>Open jobs</span></div><div class="dash-stat"><strong>'+(freeOn?"Free":(memOn?"On":"Off"))+'</strong><span>'+(freeOn?"Membership until "+E(freeEnd):"Membership")+'</span></div></div>'+
@@ -6749,18 +6751,23 @@ V.dashboardLive.init = function(){
   }
   var box=$("#dl-jobs");
   function when(s){try{return new Date(s).toLocaleDateString([],{dateStyle:"medium"});}catch(e){return "";}}
+  /* "Nov 26" this year, "Nov 26, 2025" for an older year: tells apart jobs with the same title. */
+  function posted(s){try{var d=new Date(s);if(isNaN(d))return "";return d.toLocaleDateString([],d.getFullYear()===new Date().getFullYear()?{month:"short",day:"numeric"}:{dateStyle:"medium"});}catch(e){return "";}}
   function paint(){
     return AAOApi.myJobs().then(function(list){
       if(!document.body.contains(box))return;
       var open=list.filter(function(j){return j.status==="open";}).length;
       var o=$("#dl-open");if(o)o.textContent=open;
       if(!list.length){box.innerHTML='<p class="dash-note">You have not posted a job yet.</p><div class="dash-row"><div><strong>Post your first job</strong><span>It goes live right away</span></div><a class="dash-act" href="#post-job">Post a job</a></div>';return;}
-      box.innerHTML=list.map(function(j){
-        var n=j.application_count||0;
-        var st=(j.status==="open"?(j.expires_at?"Open · expires "+when(j.expires_at):"Open"):(j.status==="closed"?"Closed":(j.status==="expired"?"Expired · reopen to list it again":"Hidden by an administrator")))+" · "+n+(n===1?" applicant":" applicants");
-        var left=j.status==="open"?'<a class="dash-person" href="#job-'+E(j.id)+'"><strong>'+E(j.title)+'</strong><span>'+E(st)+'</span></a>':'<div><strong>'+E(j.title)+'</strong><span>'+E(st)+'</span></div>';
+      /* Open jobs first; the others (closed, expired, hidden) underneath under one heading. Newest first in each group, as the API sends them. */
+      var live=list.filter(function(j){return j.status==="open";}),rest=list.filter(function(j){return j.status!=="open";});
+      box.innerHTML=live.concat(rest).map(function(j,i){
+        var n=j.application_count||0,day=posted(j.created_at);
+        var st=E((j.status==="open"?(j.expires_at?"Open · expires "+when(j.expires_at):"Open"):(j.status==="closed"?"Closed":(j.status==="expired"?"Expired · reopen to list it again":"Hidden by an administrator")))+(day?" · Posted "+day:"")+" · ");
+        st+=n?"<b>"+n+(n===1?" applicant":" applicants")+"</b>":"0 applicants"; /* applicants stand out in gold */
+        var left=j.status==="open"?'<a class="dash-person" href="#job-'+E(j.id)+'"><strong>'+E(j.title)+'</strong><span>'+st+'</span></a>':'<div><strong>'+E(j.title)+'</strong><span>'+st+'</span></div>';
         var ctl=(n?'<button type="button" class="dash-act" data-job-act="applicants" data-job-id="'+E(j.id)+'">Applicants</button> ':"")+(j.status==="hidden"?"":'<a class="dash-act" href="#edit-job-'+E(j.id)+'">Edit</a> <button type="button" class="dash-act" data-job-act="duplicate" data-job-id="'+E(j.id)+'">Duplicate</button> ')+(j.status==="open"?'<button type="button" class="dash-act" data-job-act="close" data-job-id="'+E(j.id)+'">Close</button>':(j.status==="closed"||j.status==="expired"?'<button type="button" class="dash-act" data-job-act="reopen" data-job-id="'+E(j.id)+'">Reopen</button>':""));
-        return '<div class="dash-row">'+left+'<span>'+ctl+'</span></div><div class="dash-note" data-apps-for="'+E(j.id)+'" hidden></div>';
+        return (rest.length&&i===live.length?'<h3 class="dash-group">Closed</h3>':"")+'<div class="dash-row">'+left+'<span>'+ctl+'</span></div><div class="dash-note" data-apps-for="'+E(j.id)+'" hidden></div>';
       }).join("");
     }).catch(function(err){if(document.body.contains(box)){box.innerHTML='<p class="dash-note"></p>';loadFailed(box.firstChild,"We could not load your jobs. "+E(err.message),paint);}});
   }
