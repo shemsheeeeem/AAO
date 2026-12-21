@@ -1609,6 +1609,7 @@ details.fold>summary:focus{outline:none}
 .dash-stat strong{display:block;font-family:var(--display);font-size:clamp(1.8rem,3vw,2.3rem);color:#EBD08F;line-height:1}
 .dash-stat span{display:block;margin-top:8px;color:#A8B9D6;font-size:.92rem}
 .dash-panels{display:grid;grid-template-columns:1.25fr .75fr;gap:14px}
+.dash-wide{grid-column:1/-1} /* the client desk job list uses the whole width */
 .dash-panel{background:#0C1D3B;border:1px solid rgba(255,255,255,.1);border-radius:16px;padding:22px;box-shadow:0 16px 36px -24px rgba(0,0,0,.7);color:#EAF0FA}
 .dash-panel h2{margin:0 0 14px;font-family:var(--body);font-weight:700;font-size:1.08rem;color:#fff}
 .dash-row{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:12px 0;border-top:1px solid rgba(255,255,255,.1)}
@@ -6715,7 +6716,7 @@ V.dashboardLive = function(){
     '<div class="dash-toast" id="dtoast" role="status"></div>'+
     freeNote+
     '<div class="dash-stats"><div class="dash-stat"><strong id="dl-open">…</strong><span>Open jobs</span></div><div class="dash-stat"><strong>'+(freeOn?"Free":(memOn?"On":"Off"))+'</strong><span>'+(freeOn?"Membership until "+E(freeEnd):"Membership")+'</span></div></div>'+
-    '<div class="dash-panels"><div class="dash-panel"><h2>Your jobs</h2><div id="dl-jobs">'+loadingHtml(true)+'</div><p class="dash-note">Signed in as '+E(u.email)+'</p></div></div></div></section>';
+    '<div class="dash-panels"><div class="dash-panel dash-wide"><h2>Your jobs</h2><div id="dl-jobs">'+loadingHtml(true)+'</div><p class="dash-note">Signed in as '+E(u.email)+'</p></div></div></div></section>';
 };
 V.dashboardLive.init = function(){
   var u=getDemoUser();
