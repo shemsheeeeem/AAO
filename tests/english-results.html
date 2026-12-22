@@ -265,6 +265,10 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
 
   /* ---------------- list ---------------- */
   const filters = { minLevel: "", status: "" };
+  /* The server's own notes about time (aao-tests-config.js, AAO decision 97); results from before the update have none. */
+  const timeNotes = r => window.AAO_TIME_NOTES ? window.AAO_TIME_NOTES(r.flags) : { warn: [], time: "" };
+  const timeLine = r => { const t = timeNotes(r); return (t.time ? `<span class="muted" style="display:block">${esc(t.time)}</span>` : "") + (t.warn.length ? `<span class="warn" style="display:block">⏱ ${esc(t.warn.join(" · "))}</span>` : ""); };
+
   async function renderList() {
     objectUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
     app.innerHTML = `
@@ -292,7 +296,7 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
           <td class="num">${Number.isInteger(r.writing_score) ? sc(r.writing_score) + " " + lvl(r.writing_score) : (Number.isInteger(r.ai_writing_score) ? `<span class="muted" title="AI suggestion">AI ${r.ai_writing_score}</span>` : "—")}</td>
           <td class="num">${Number.isInteger(r.speaking_score) ? sc(r.speaking_score) + " " + lvl(r.speaking_score) : (Number.isInteger(r.ai_speaking_score) ? `<span class="muted" title="AI suggestion">AI ${r.ai_speaking_score}</span>` : "—")}</td>
           <td><span class="pill ${esc(r.status)}">${r.status === "approved" ? "Approved" : "Needs review"}</span></td>
-          <td>${(r.tab_switches || 0) + (r.paste_attempts || 0) > 0 ? `<span class="warn">⚠ ${r.tab_switches || 0} tab · ${r.paste_attempts || 0} paste</span>` : '<span class="muted">None</span>'}</td>
+          <td>${(r.tab_switches || 0) + (r.paste_attempts || 0) > 0 ? `<span class="warn">⚠ ${r.tab_switches || 0} tab · ${r.paste_attempts || 0} paste</span>` : (timeNotes(r).warn.length ? "" : '<span class="muted">None</span>')}${timeNotes(r).warn.map(w => `<div class="warn">⏱ ${esc(w)}</div>`).join("")}</td>
         </tr>`).join("")}</tbody></table></div>
         <p class="muted small">Overall is shown as provisional until writing and speaking are approved. "AI" means a suggested score that hasn't been approved yet.</p>`
         : '<div class="card muted">No results match these filters yet.</div>';
@@ -359,7 +363,7 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
         </div>
         <p class="small" style="margin:12px 0 0">${flagged
           ? `<span class="warn">⚠ Integrity notes:</span> left the page ${f.tabSwitches || 0}×, tried to paste ${f.pasteAttempts || 0}×${(f.timedOutSections || []).length ? ", ran out of time in: " + esc(f.timedOutSections.join(", ")) : ""}${f.micUnavailable ? ", had microphone problems" : ""}.`
-          : '<span class="muted">No integrity flags.</span>'}</p>
+          : (timeNotes(r).warn.length ? "" : '<span class="muted">No integrity flags.</span>')}${timeLine(r)}</p>
         ${r.breakdown ? `<details style="margin-top:8px"><summary>Question-by-question breakdown</summary><div class="breakdown">${r.breakdown.map(b => `<span class="bq ${b.isCorrect ? "ok" : ""}" title="${esc(b.section)} · ${esc(b.level)} · answered ${esc(b.given || "none")}, correct ${esc(b.correct)}">${esc(b.id)} ${b.isCorrect ? "✓" : "✗"}</span>`).join("")}</div></details>` : ""}
       </div>
 

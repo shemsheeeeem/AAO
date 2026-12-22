@@ -312,7 +312,7 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
       const row = r => { const x = r.result; return tab === "reasoning"
         ? `<td><strong>${esc(r.candidate_name)}</strong><br><span class="muted small">${esc(r.candidate_email)}</span></td><td>${date(r.submitted_at)}</td>
            <td class="num"><strong>${x.score}</strong></td><td><span class="pill">${esc(x.band)}</span></td><td class="num">${x.raw}/${x.total}</td><td class="num">${x.percentile}%</td>
-           <td>${r.tab_switches || r.timed_out ? `<span class="warn">${r.tab_switches ? "⚠ " + r.tab_switches + " tab" : ""}${r.timed_out ? " ⏱ timed out" : ""}</span>` : '<span class="muted">None</span>'}</td>`
+           <td>${r.tab_switches || r.timed_out || timeNotes(r).warn.length ? `<span class="warn">${r.tab_switches ? "⚠ " + r.tab_switches + " tab" : ""}${r.timed_out ? " ⏱ timed out" : ""}${timeNotes(r).warn.map(w => `<span style="display:block">⏱ ${esc(w)}</span>`).join("")}</span>` : '<span class="muted">None</span>'}</td>`
         : `<td><strong>${esc(r.candidate_name)}</strong><br><span class="muted small">${esc(r.candidate_email)}</span></td><td>${date(r.submitted_at)}</td>
            <td><span class="pill">${esc((C.STYLES[x.styleCode] || {}).name || x.styleCode)}</span></td>
            ${["D", "I", "S", "C"].map(d => `<td class="num" style="${d === x.primary ? "font-weight:700" : ""}">${x.disc[d]}</td>`).join("")}
@@ -323,6 +323,10 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
       app.querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => renderDetail(DEMO ? Number(tr.dataset.id) : tr.dataset.id));
     } catch (e) { document.getElementById("list").innerHTML = `<div class="error">${esc(e.message)}</div>`; }
   }
+
+  /* The server's own notes about time (aao-tests-config.js, AAO decision 97); results from before the update have none. */
+  const timeNotes = r => window.AAO_TIME_NOTES ? window.AAO_TIME_NOTES(r.flags) : { warn: [], time: "" };
+  const timeLine = r => { const t = timeNotes(r); return (t.time ? `<span class="muted" style="display:block">${esc(t.time)}</span>` : "") + (t.warn.length ? `<span class="warn" style="display:block">⏱ ${esc(t.warn.join(" · "))}</span>` : ""); };
 
   async function renderDetail(id) {
     app.innerHTML = '<p class="muted">Loading…</p>';
@@ -343,7 +347,7 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
           ${Object.entries(C.REASONING_CATEGORIES).map(([k, l]) => { const c = x.categories[k]; return `<div class="row"><span>${esc(l)}</span><div class="track"><div class="fill" style="width:${c.correct / c.total * 100}%"></div></div><span class="n">${c.correct}/${c.total}</span></div>`; }).join("")}
           ${r.breakdown ? `<details style="margin-top:10px"><summary>Question-by-question</summary><div class="breakdown">${r.breakdown.map(b => `<span class="bq ${b.isCorrect ? "ok" : (b.given ? "" : "skip")}" title="${esc(b.cat)} · answered ${esc(b.given || "skipped")}, correct ${esc(b.correct)}">${esc(b.id)} ${b.isCorrect ? "✓" : (b.given ? "✗" : "–")}</span>`).join("")}</div></details>` : ""}
         </div>
-        <p class="small">${flags.tabSwitches || flags.timedOut ? `<span class="warn">⚠ Integrity notes:</span> left the page ${flags.tabSwitches || 0}×${flags.timedOut ? ", ran out of time" : ""}.` : '<span class="muted">No integrity flags.</span>'}</p>`;
+        <p class="small">${flags.tabSwitches || flags.timedOut ? `<span class="warn">⚠ Integrity notes:</span> left the page ${flags.tabSwitches || 0}×${flags.timedOut ? ", ran out of time" : ""}.` : (timeNotes(r).warn.length ? "" : '<span class="muted">No integrity flags.</span>')}${timeLine(r)}</p>`;
     } else {
       const st = C.STYLES[x.styleCode];
       body = `<div class="two" style="margin-top:14px">
