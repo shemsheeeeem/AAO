@@ -191,8 +191,26 @@
     return r && r.data && r.data.session ? r.data.session.access_token : null;
   }
 
+  /* Two parts of a page asking for the same private data at the same moment share one request. Only while it is on its way: nothing is kept
+     afterwards, and a change (anything but GET) is never answered with data asked for before it. */
+  var asking = {};
   async function call(method, path, body, opts) {
     opts = opts || {};
+    if (method !== "GET") {
+      asking = {};
+      try { return await send(method, path, body, opts); } finally { asking = {}; }
+    }
+    if (!opts.auth) return send(method, path, body, opts);
+    var t = await token(), key = path + " " + t, mineNow = asking;
+    if (!mineNow[key]) {
+      var p = mineNow[key] = send(method, path, body, opts);
+      var clear = function () { if (mineNow[key] === p) delete mineNow[key]; };
+      p.then(clear, clear);
+      return p;
+    }
+    return JSON.parse(JSON.stringify(await mineNow[key])); /* its own copy, so one part cannot change the other's data */
+  }
+  async function send(method, path, body, opts) {
     var headers = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (opts.auth || opts.optionalAuth) {
