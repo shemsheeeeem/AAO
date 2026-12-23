@@ -4124,7 +4124,31 @@ function U(s){if(!API_ON)return s;var t=document.createElement("textarea");t.inn
 /* Reload listings after the signed-in user changed something, so the public pages show it. */
 function reloadCatalog(){
   if(!API_ON)return Promise.resolve();
-  return AAOApi.loadCatalog(true).then(function(c){TALENT.length=0;JOBS.length=0;TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);catalogFailed=false;}).catch(function(e){console.warn("AAO: could not reload listings",e);});
+  return AAOApi.loadCatalog(true).then(function(c){TALENT.length=0;JOBS.length=0;TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);catalogFailed=false;listsAt=Date.now();}).catch(function(e){console.warn("AAO: could not reload listings",e);});
+}
+/* Live mode: when the lists were last loaded. The server may answer with a copy up to 90 seconds old, so a list older than that is loaded again
+   in the background when someone opens Jobs or Find assistants. The filters, the search text and the page stay as they are. */
+var listsAt=0,listsBusy=false,LISTS_MAX_AGE=95000;
+function onListPage(){var r=currentRoute();return r==="jobs"||r==="talent";}
+function refreshOldLists(){
+  if(!API_ON||listsBusy||!listsAt||Date.now()-listsAt<LISTS_MAX_AGE||!onListPage())return;
+  listsBusy=true;
+  AAOApi.loadCatalog(true).then(function(c){
+    if(!onListPage())return; /* moved to another page meanwhile: leave its data alone */
+    TALENT.length=0;JOBS.length=0;TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);
+    catalogFailed=false;listsAt=Date.now();jobLookups={};
+    if(V.talent.redraw)V.talent.redraw();
+  }).catch(function(e){console.warn("AAO: could not refresh listings",e);}).then(function(){listsBusy=false;});
+}
+/* The client's own job after a change, on top of the reloaded list (which can still be the older copy): open jobs are listed, others are not. */
+function listOwnJob(job){
+  if(!API_ON||!job||!job.id)return;
+  var i=JOBS.findIndex(function(x){return x.id===job.id;}),open=job.status==="open";
+  if(i>=0){if(open)JOBS[i]=AAOApi.jobFromOwn(job);else JOBS.splice(i,1);}
+  else if(open){
+    var own=AAOApi.jobFromOwn(job),at=JOBS.findIndex(function(x){return String(x.created)<String(own.created);});
+    JOBS.splice(at<0?JOBS.length:at,0,own);
+  }
 }
 
 /* Every profile and job has a  photo  field in the data above (photo:"images/name.jpg").
@@ -5501,7 +5525,8 @@ V.talent.init = function(){
       page=next;run(false);var top=$("#jres");if(top)top.scrollIntoView({behavior:scrollMode(),block:"start"});
     });
     bindJobsFilterToggle("jfilt-toggle","jf");
-    run(false);
+    V.talent.redraw=function(){if(document.body.contains(q))run(false);};
+    run(false);refreshOldLists();
     return;
   }
   var q=$("#tq"),side=$("#tf"),search=$("#tsearch"),PAGE=8,page=state.tpage||1;
@@ -5558,7 +5583,8 @@ V.talent.init = function(){
     q.value="";run(true);
   });
   bindJobsFilterToggle("tfilt-toggle","tf");
-  run(false);
+  V.talent.redraw=function(){if(document.body.contains(q))run(false);};
+  run(false);refreshOldLists();
 };
 function jobCheck(gold){
   return '<span class="jd-check'+(gold?" gold":"")+'" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" stroke="currentColor" stroke-width="1.6"/><path d="M6 10.2l2.4 2.4L14 7.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>';
@@ -6750,7 +6776,7 @@ V.dashboardLive = function(){
         [has?"Update your profile":"Create your profile","Skills, availability and a short introduction",has?"Edit profile":"Start","#va-profile"],
         ["Browse new openings","Open roles from clients","View jobs","#jobs"],
         ["Read your inquiries","Clients who contacted you","Open","#messages"]
-      ])+'<div class="dash-row"><div><strong>Verify your identity</strong><span id="dl-id">Upload a photo of your government ID</span></div><a class="dash-act" href="#va-settings" id="dl-id-act">Upload</a></div>'+
+      ])+'<div class="dash-row"><div><strong>Verify your identity</strong><span id="dl-id">Checking…</span></div><a class="dash-act" href="#va-settings" id="dl-id-act">View</a></div>'+
       '<div class="dash-row"><div><strong>Take the three tests</strong><span id="dl-tests">'+(liveTestsOff()?"Typing, DISC and aptitude":"English, work style and reasoning")+'</span></div><a class="dash-act" href="#va-settings" id="dl-tests-act">Start</a></div>'+
       '<p class="dash-note">Signed in as '+E(u.email)+'</p></div></div></div></section>';
   }
@@ -6780,7 +6806,7 @@ V.dashboardLive.init = function(){
       if(!line||!document.body.contains(line))return;
       line.textContent=idStatusText(st).label;
       if(act)act.textContent=st.status==="approved"?"View":(st.status==="submitted"?"View":"Upload");
-    }).catch(function(){});
+    }).catch(function(){var line=$("#dl-id");if(line)line.textContent="We could not load your ID status.";});
     if(liveTestsOff())AAOApi.assessmentStatus().then(function(st){
       var line=$("#dl-tests"),act=$("#dl-tests-act");
       if(!line||!document.body.contains(line))return;
@@ -6848,9 +6874,9 @@ V.dashboardLive.init = function(){
       }).catch(function(err){btn.disabled=false;loadFailed(panel,"We could not load the applicants. "+E(err.message),function(){panel.hidden=true;btn.click();});});
       return;
     }
-    (act==="close"?AAOApi.closeJob(id):AAOApi.reopenJob(id)).then(function(){
+    (act==="close"?AAOApi.closeJob(id):AAOApi.reopenJob(id)).then(function(changed){
       showDashToast(act==="close"?"<strong>Job closed.</strong>It is no longer listed.":"<strong>Job reopened.</strong>It is listed again until you close it.");
-      return reloadCatalog().then(paint);
+      return reloadCatalog().then(function(){listOwnJob(changed);return paint();});
     }).catch(function(err){btn.disabled=false;showDashToast("<strong>We could not do that.</strong>"+E(err.status===403?"This job was hidden by an administrator.":err.message));});
   });
   paint();
@@ -7780,14 +7806,17 @@ var AAO_TESTS=[
 function assessBase(){return String((window.AAO_API_CONFIG||{}).assessmentsApi||"").replace(/\/+$/,"");}
 function assessToken(){try{var s=JSON.parse(localStorage.getItem("aao-job-board-auth")||"null");return (s&&s.access_token)||"";}catch(e){return "";}}
 /* One test's status from the backend: {status:"none"|"pending"|"approved"|"completed", certificateCode|reportCode}. null when not connected or not loaded. */
+var assessAsking={}; /* a page shows the results in more than one place: requests still on their way are shared */
 function assessStatus(k){
-  var b=assessBase();
+  var b=assessBase(),t=assessToken(),key=k+" "+t;
   if(!b)return Promise.resolve(null);
+  if(assessAsking[key])return assessAsking[key];
+  function done(v){delete assessAsking[key];return v;}
   /* AAO's API answers { data: { status, report_code, ... } } (the English certificate code comes as report_code too). */
-  return fetch(b+"/"+k+"/me",{headers:{Authorization:"Bearer "+assessToken()}}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+  return assessAsking[key]=fetch(b+"/"+k+"/me",{headers:{Authorization:"Bearer "+t}}).then(function(r){return r.ok?r.json():null;}).then(function(j){
     var d=j&&j.data;if(!d)return null;
     return {status:d.status,reportCode:d.report_code||null,certificateCode:k==="english"?(d.report_code||null):null,summary:d.summary||null};
-  }).catch(function(){return null;});
+  }).catch(function(){return null;}).then(done);
 }
 function assessView(t,st){
   var code=st&&(st.certificateCode||st.reportCode);
@@ -8027,7 +8056,11 @@ function bindJobPreview(form,note){
     box.hidden=true;
     if(b.getAttribute("data-prev")==="send")send.click();else $("#pj-title").focus();
   });
-  form.addEventListener("input",function(){box.hidden=true;});
+  form.addEventListener("input",function(){
+    box.hidden=true;
+    /* An error or "saved" message is about the text as it was. Not while sending, and not after the job is posted (the button is locked then). */
+    if(!send.disabled){note.removeAttribute("data-brackets");note.innerHTML="";note.classList.remove("show");}
+  });
   form.addEventListener("submit",function(){box.hidden=true;});
 }
 V.postJob = function(editId){
@@ -8077,6 +8110,7 @@ function editJobInit(form,note){
     AAOApi.updateJob(id,before,now).then(function(job){
       before=now;
       return (job?reloadCatalog():Promise.resolve()).then(function(){
+        listOwnJob(job);
         saving=false;btn.disabled=false;
         note.innerHTML="<strong>Changes saved.</strong><a href='#dashboard'>Back to desk</a>";
       });
@@ -8120,7 +8154,6 @@ V.postJob.init = function(){
   }
   /* Template parts left in [brackets]: say so once for this text; pressing the button again posts it as it is. */
   var bracketsOk="";
-  form.addEventListener("input",function(){if(note.getAttribute("data-brackets")){note.removeAttribute("data-brackets");note.innerHTML="";note.classList.remove("show");}});
   if(drafts.length){
     var last=drafts[drafts.length-1];
     $("#pj-title").value=last.title||"";
@@ -8741,8 +8774,9 @@ function loginCheck(slot){
       var timer;
       function decide(){
         clearTimeout(timer);waiting=null;
-        /* Waiting for a tick: say so once. A second press goes out anyway, so a check that never finishes cannot trap anyone here. */
-        if(!tok&&asked&&!told){told=true;reject(new Error("Please complete the verification, then try again."));return;}
+        /* Waiting for a tick: say so once. A second press goes out anyway, so a check that never finishes cannot trap anyone here.
+           A check that failed has nothing left to tick, so that press goes out at once. */
+        if(!tok&&asked&&!failed&&!told){told=true;reject(new Error("Please complete the verification, then try again."));return;}
         var v=tok;tok="";resolve(v);
       }
       if(tok||asked||failed)decide();
@@ -9000,7 +9034,7 @@ if(API_ON){
   var bootTimer=setTimeout(function(){bootLate=true;listsGate=false;if(!(homeDrawn&&currentRoute()==="home"))render();},4000);
   /* The public lists need no login, so they are asked for at once, next to the session check. */
   listsPending=true;
-  var listsReady=AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);}).catch(function(e){catalogFailed=true;console.warn("AAO: could not load listings",e);}).then(function(){
+  var listsReady=AAOApi.loadCatalog().then(function(c){TALENT.push.apply(TALENT,c.talent);JOBS.push.apply(JOBS,c.jobs);listsAt=Date.now();}).catch(function(e){catalogFailed=true;console.warn("AAO: could not load listings",e);}).then(function(){
     listsPending=false;
     if(homeDrawn&&currentRoute()==="home"&&document.querySelector("#homeVaTrack .va-wait"))fillHomeVa();
   });
