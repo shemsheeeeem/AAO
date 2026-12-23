@@ -1146,6 +1146,20 @@ body.booting .foot{visibility:hidden}
 .skill-note{margin:0;font-size:.86rem;color:#EBD08F;display:none}
 .skill-note.show{display:block}
 .skill-count{font-weight:500;opacity:.85}
+/* Browse the skills by category (skill editor) */
+.skill-browse{display:grid;gap:10px}
+.skill-cats,.skill-cat-list{display:flex;flex-wrap:wrap;gap:8px}
+.skill-cat,.skill-pick{appearance:none;min-height:44px;padding:8px 14px;border:1.5px solid #DAE1EE;border-radius:10px;background:#fff;color:#0B1A33;font:600 .9rem/1.25 var(--body);text-align:left;cursor:pointer}
+.skill-cat:hover,.skill-pick:hover{border-color:#1B4B91}
+.skill-cat:focus-visible,.skill-pick:focus-visible{outline:2px solid #DDBB68;outline-offset:2px}
+.skill-cat[aria-expanded="true"]{background:#0B3262;border-color:#0B3262;color:#fff}
+.skill-cat-n{display:inline-block;min-width:20px;margin-left:8px;padding:1px 6px;border-radius:999px;background:#DDBB68;color:#0B1A33;font:700 .75rem/1.5 var(--body);text-align:center}
+.skill-cat-n[hidden]{display:none}
+.skill-cat-list{width:100%;padding:12px;border:1px solid #DAE1EE;border-radius:12px;background:#F3F6FB}
+.skill-cat-list[hidden]{display:none}
+.skill-pick{border-radius:999px;font-weight:500}
+.skill-pick[aria-pressed="true"]{background:#0B3262;border-color:#0B3262;color:#fff;font-weight:600}
+.skill-pick[aria-pressed="true"]::before{content:"✓";margin-right:7px;color:#DDBB68}
 .skill-name{display:block}
 .skill-rate-txt{align-self:center;margin-left:6px;font:600 .78rem var(--body);color:#A8B9D6}
 .skill-star:focus-visible,.skill-edit:focus-visible,.skill-remove:focus-visible{outline:2px solid #DDBB68;outline-offset:2px;border-radius:6px}
@@ -3423,6 +3437,10 @@ function skillEditorHtml(px,o){
       '<input class="skill-search" id="'+px+'-skill-search" type="text" autocomplete="off" maxlength="40" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="'+px+'-skill-suggest" aria-labelledby="'+px+'-skill-h" aria-describedby="'+px+'-skill-help" placeholder="Search skills, e.g. Canva or lead generation">'+
       '<div class="skill-suggest" id="'+px+'-skill-suggest" role="listbox" aria-label="Matching skills" hidden></div></div>'+
       '<button class="btn btn-line skill-custom-btn" type="button" id="'+px+'-skill-custom">Add custom skill</button></div>'+
+    (SKILL_CATALOG.length?'<div class="skill-browse" id="'+px+'-skill-browse"><p class="skill-yours" id="'+px+'-skill-browse-h">Or choose by category</p>'+
+      '<div class="skill-cats" role="group" aria-labelledby="'+px+'-skill-browse-h">'+SKILL_CATEGORIES.map(function(c,i){
+        return SKILL_CATALOG.some(function(k){return k.category===c;})?'<button class="skill-cat" type="button" data-cat-i="'+i+'" aria-expanded="false" aria-controls="'+px+'-skill-cat-list">'+escHtml(c)+'<span class="skill-cat-n" hidden></span></button>':"";
+      }).join("")+'<div class="skill-cat-list" id="'+px+'-skill-cat-list" role="group" hidden></div></div></div>':"")+
     '<p class="skill-note" id="'+px+'-skill-note" role="status" aria-live="polite"></p>'+
     '<p class="skill-yours">Your skills <span class="skill-count" id="'+px+'-skill-count"></span><span class="skill-topcount" id="'+px+'-skill-topcount"></span></p>'+
     '<p class="skill-top-help">Choose up to '+SKILL_TOP_MAX+' top skills to show first on your public profile. Use the arrows to change their order.</p>'+
@@ -3431,7 +3449,7 @@ function skillEditorHtml(px,o){
 }
 function mountSkillEditor(px,initial,onChange){
   var search=$("#"+px+"-skill-search"),suggest=$("#"+px+"-skill-suggest"),board=$("#"+px+"-skill-board");
-  var note=$("#"+px+"-skill-note"),count=$("#"+px+"-skill-count"),topCountEl=$("#"+px+"-skill-topcount"),customBtn=$("#"+px+"-skill-custom"),picker=$("#"+px+"-skill-picker");
+  var note=$("#"+px+"-skill-note"),count=$("#"+px+"-skill-count"),topCountEl=$("#"+px+"-skill-topcount"),customBtn=$("#"+px+"-skill-custom"),picker=$("#"+px+"-skill-picker"),browse=$("#"+px+"-skill-browse"),catList=$("#"+px+"-skill-cat-list"),openCat=-1;
   var skills=orderTopSkills((initial||[]).slice(0,SKILL_MAX).map(function(s){return Object.assign({},s);}));
   var editIndex=-1,active=-1;
   function api(){return {get:function(){return skills.map(function(s){return {name:s.name,category:s.category,path:[s.category,s.name],rating:s.rating,about:s.about||"",isTop:!!s.isTop,custom:!!s.custom};});}};}
@@ -3493,7 +3511,38 @@ function mountSkillEditor(px,initial,onChange){
     if(!html)html='<div class="skill-suggest-cat" role="presentation">Already in your list</div>';
     suggest.innerHTML=html;suggest.hidden=false;suggest.classList.add("open");search.setAttribute("aria-expanded","true");active=-1;
   }
-  function add(name){
+  /* Browse by category: open one category, tap a skill to add it, tap it again to remove it. */
+  function syncBrowse(){
+    if(!browse)return;
+    Array.prototype.forEach.call(browse.querySelectorAll(".skill-cat"),function(b){
+      var i=Number(b.getAttribute("data-cat-i")),n=SKILL_CATALOG.filter(function(k){return k.category===SKILL_CATEGORIES[i]&&has(k.name);}).length,c=b.querySelector(".skill-cat-n");
+      c.hidden=!n;c.textContent=n||"";
+      b.setAttribute("aria-expanded",i===openCat?"true":"false");
+    });
+    Array.prototype.forEach.call(catList.querySelectorAll(".skill-pick"),function(b){b.setAttribute("aria-pressed",has(b.getAttribute("data-pick"))?"true":"false");});
+  }
+  if(browse)browse.addEventListener("click",function(e){
+    var c=e.target.closest(".skill-cat"),p=e.target.closest(".skill-pick");
+    if(c){
+      var i=Number(c.getAttribute("data-cat-i")),cat=SKILL_CATEGORIES[i];
+      openCat=openCat===i?-1:i;
+      catList.hidden=true;
+      /* Phones: open right under the row that was tapped. Wider screens: under all the categories. */
+      var row=c.parentNode.querySelectorAll(".skill-cat"),after=row[row.length-1];
+      if(window.innerWidth<=640)Array.prototype.forEach.call(row,function(b){if(b.offsetTop===c.offsetTop)after=b;});
+      after.parentNode.insertBefore(catList,after.nextSibling);
+      catList.hidden=openCat<0;
+      catList.setAttribute("aria-label",cat);
+      catList.innerHTML=openCat<0?"":SKILL_CATALOG.filter(function(k){return k.category===cat;}).map(function(k){return '<button class="skill-pick" type="button" aria-pressed="false" data-pick="'+escAttr(k.name)+'">'+escHtml(k.name)+'</button>';}).join("");
+      syncBrowse();return;
+    }
+    if(!p)return;
+    var name=p.getAttribute("data-pick"),at=skills.map(function(s){return s.name.toLowerCase();}).indexOf(name.toLowerCase());
+    if(at<0){add(name,true);return;}
+    removeAt(at);render();say(escHtml(name)+" removed.");
+  });
+  function removeAt(i){skills.splice(i,1);if(editIndex===i)editIndex=-1;else if(editIndex>i)editIndex--;}
+  function add(name,stay){
     name=String(name||"").trim().replace(/\s+/g," ");
     if(!name){say("Type a skill in the search box first.");search.focus();return;}
     if(skills.length>=SKILL_MAX){say("<strong>Skill limit reached.</strong> You can add up to "+SKILL_MAX+" skills. Remove one to add another.");close();return;}
@@ -3508,7 +3557,7 @@ function mountSkillEditor(px,initial,onChange){
     search.value="";close();editIndex=-1;
     render();
     say("<strong>"+escHtml(nm)+" added.</strong> Rate it below: 1 star is beginner, 5 stars is expert.");
-    search.focus();
+    if(!stay)search.focus();
   }
   function stars(s,i){
     var h="";
@@ -3527,6 +3576,7 @@ function mountSkillEditor(px,initial,onChange){
     if(typeof onChange==="function")try{onChange(skills.slice());}catch(e){}
     if(topCountEl)topCountEl.textContent=" · "+topCount()+" of "+SKILL_TOP_MAX+" top skills";
     if(customBtn)customBtn.disabled=skills.length>=SKILL_MAX;
+    syncBrowse();
     if(!skills.length){board.innerHTML='<p class="skill-empty">No skills yet. Search above or add a custom skill.</p>';}
     else board.innerHTML=skills.map(function(s,i){
       return '<div class="skill-row'+(editIndex===i?" is-editing":"")+'" role="listitem">'+
@@ -3595,8 +3645,7 @@ function mountSkillEditor(px,initial,onChange){
     var rm=e.target.closest(".skill-remove");
     if(rm){
       var ri=Number(rm.getAttribute("data-remove-i")),gone=skills[ri]&&skills[ri].name;
-      skills.splice(ri,1);
-      if(editIndex===ri)editIndex=-1;else if(editIndex>ri)editIndex--;
+      removeAt(ri);
       render(skills.length?'.skill-remove[data-remove-i="'+Math.min(ri,skills.length-1)+'"]':null);
       if(!skills.length)search.focus();
       say(gone?escHtml(gone)+" removed.":"");
