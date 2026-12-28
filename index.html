@@ -1191,6 +1191,8 @@ body.booting .foot{visibility:hidden}
 #vap .skill-remove{color:#B42318}
 #vap .skill-note{color:#1B4B91}
 .login-card .skill-note{color:#1B4B91}
+/* Post a job: the limit message stays in view above the beta bar while the list is long */
+#pjf .skill-note.show{position:sticky;bottom:88px;padding:10px 14px;border-radius:10px;background:#FFF6DF;border:1px solid #DDBB68;color:#0B1A33}
 .login-card .skill-rate-txt{color:#51617C}
 .skill-picker{display:grid;gap:14px;padding:16px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1)}
 .skill-picker-head h3{margin:0;font:700 1.15rem var(--body);color:#fff}
@@ -8066,6 +8068,50 @@ function jobFormFill(o){
     var el=$("#pj-"+x[0]);el.value=x[1];el.dispatchEvent(new Event("input",{bubbles:true}));
   });
 }
+/* Skills by category under the Skills box of Post a job and Edit job (same list as the assistants' skill editor).
+   The box stays the only place the skills are kept: a tap adds the name to its text or takes it out, and typing still works. */
+var PJ_SKILL_MAX=15;
+function jobSkillBrowseHtml(){
+  if(!SKILL_CATALOG.length)return "";
+  return '<div class="skill-browse" id="pj-skill-browse"><p class="skill-yours" id="pj-skill-browse-h">Or choose by category</p>'+
+    '<div class="skill-cats" role="group" aria-labelledby="pj-skill-browse-h">'+SKILL_CATEGORIES.map(function(c,i){
+      return SKILL_CATALOG.some(function(k){return k.category===c;})?'<button class="skill-cat" type="button" data-cat-i="'+i+'" aria-expanded="false" aria-controls="pj-skill-cat-list">'+escHtml(c)+'<span class="skill-cat-n" hidden></span></button>':"";
+    }).join("")+'</div><div class="skill-cat-list" id="pj-skill-cat-list" role="group" hidden></div><p class="skill-note" id="pj-skill-note" role="status"></p></div>';
+}
+function bindJobSkills(){
+  var box=$("#pj-skills"),browse=$("#pj-skill-browse"),list=$("#pj-skill-cat-list"),msg=$("#pj-skill-note"),open=-1;
+  if(!browse)return;
+  function names(){return box.value.split(",").map(function(x){return x.trim();}).filter(Boolean);}
+  function has(l,n){return l.some(function(x){return x.toLowerCase()===n.toLowerCase();});}
+  function paint(){
+    var l=names();
+    browse.querySelectorAll(".skill-cat").forEach(function(b){
+      var i=+b.getAttribute("data-cat-i"),n=SKILL_CATALOG.filter(function(k){return k.category===SKILL_CATEGORIES[i]&&has(l,k.name);}).length,c=b.querySelector(".skill-cat-n");
+      c.hidden=!n;c.textContent=n||"";
+      b.setAttribute("aria-expanded",i===open?"true":"false");
+    });
+    list.querySelectorAll(".skill-pick").forEach(function(b){b.setAttribute("aria-pressed",has(l,b.getAttribute("data-pick"))?"true":"false");});
+  }
+  browse.addEventListener("click",function(e){
+    var c=e.target.closest(".skill-cat"),p=e.target.closest(".skill-pick");
+    if(c){
+      var i=+c.getAttribute("data-cat-i");open=open===i?-1:i;
+      list.hidden=open<0;
+      if(open<0)list.removeAttribute("aria-label");else list.setAttribute("aria-label",SKILL_CATEGORIES[open]);
+      list.innerHTML=open<0?"":SKILL_CATALOG.filter(function(k){return k.category===SKILL_CATEGORIES[open];}).map(function(k){return '<button class="skill-pick" type="button" aria-pressed="false" data-pick="'+escAttr(k.name)+'">'+escHtml(k.name)+'</button>';}).join("");
+      paint();
+    }else if(p){
+      var n=p.getAttribute("data-pick"),l=names();
+      if(has(l,n))l=l.filter(function(x){return x.toLowerCase()!==n.toLowerCase();});
+      else if(l.length>=PJ_SKILL_MAX){msg.classList.add("show");msg.innerHTML="<strong>Skill limit reached.</strong> You can add up to "+PJ_SKILL_MAX+" skills. Remove one to add another.";return;}
+      else l.push(n);
+      box.value=l.join(", ");box.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+  });
+  box.addEventListener("input",function(){msg.classList.remove("show");msg.innerHTML="";paint();});
+  paint();
+  return paint;
+}
 /* Preview on the Post a job and Edit job forms: how the text will read. It closes as soon as something changes. */
 function bindJobPreview(form,note){
   var box=$("#pj-preview"),btn=$("#pj-prev-btn"),send=form.querySelector('button[type="submit"]');
@@ -8110,7 +8156,7 @@ V.postJob = function(editId){
         '<label class="field">Category<select id="pj-cat"><option>Admin</option><option>Customer support</option><option>Marketing</option><option>Writing</option><option>Design</option><option>Development</option><option>Finance & accounting</option><option>Video</option><option>AI services</option><option>Legal</option></select></label>'+
         '<label class="field">Availability needed<select id="pj-avail"><option>Part-time</option><option>Full-time</option><option>Project-based</option></select></label>'+
       '</div>'+
-      '<label class="field">Skills (comma separated)<input type="text" id="pj-skills" placeholder="Calendar, email, Notion"></label>'+
+      '<label class="field">Skills (comma separated)<input type="text" id="pj-skills" placeholder="Calendar, email, Notion"></label>'+jobSkillBrowseHtml()+
       '<div class="pj-preview" id="pj-preview" tabindex="-1" hidden></div>'+
       '<div class="app-actions"><button class="btn btn-gold" type="submit">Save job draft</button><button class="btn btn-line" type="button" id="pj-prev-btn">Preview</button><a class="btn btn-line" href="#dashboard">Cancel</a></div>'+
       (API_ON?'':'<p class="app-note">Frontend only. Replace the submit handler with your backend endpoint later.</p>')+
@@ -8123,11 +8169,12 @@ function editJobInit(form,note){
   function row(){return {title:$("#pj-title").value.trim(),body:$("#pj-body").value.trim(),category:$("#pj-cat").value,availability:$("#pj-avail").value,skills:$("#pj-skills").value.trim()};}
   btn.textContent="Save changes";
   bindJobPreview(form,note);
+  var paintSkills=bindJobSkills();
   (function start(){
     load.textContent="Loading…";
     AAOApi.ownJob(id).then(function(j){
       if(!document.body.contains(form))return;
-      $("#pj-title").value=j.title;$("#pj-body").value=j.body;$("#pj-cat").value=j.category;$("#pj-avail").value=j.availability;$("#pj-skills").value=j.skills;
+      $("#pj-title").value=j.title;$("#pj-body").value=j.body;$("#pj-cat").value=j.category;$("#pj-avail").value=j.availability;$("#pj-skills").value=j.skills;if(paintSkills)paintSkills();
       before=row();load.hidden=true;form.hidden=false;
     }).catch(function(err){if(document.body.contains(form))loadFailed(load,"We could not load this job. "+E(err.message),err.status===404?null:start);});
   })();
@@ -8194,6 +8241,7 @@ V.postJob.init = function(){
     $("#pj-avail").value=last.availability||"Part-time";
     $("#pj-skills").value=last.skills||"";
   }
+  bindJobSkills();
   form.addEventListener("submit",function(e){
     e.preventDefault();
     var title=$("#pj-title").value.trim();
