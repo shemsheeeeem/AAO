@@ -897,6 +897,16 @@ body.booting .foot{visibility:hidden}
 .jobs-opts{display:grid;gap:6px}
 .jobs-opt{display:flex;align-items:center;gap:10px;font-size:.92rem;color:var(--jobs-ink);cursor:pointer;min-height:44px;padding:6px 0}
 .jobs-opt input{accent-color:#06244A;width:18px;height:18px;flex:none}
+/* Skills filter: one line per category, opens on a click */
+.jobs-cat>summary{box-sizing:border-box;display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 4px 6px 0;font-size:.92rem;font-weight:600;color:var(--jobs-ink);list-style:none;cursor:pointer}
+.jobs-cat>summary::-webkit-details-marker{display:none}
+.jobs-cat>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.jobs-cat[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.jobs-cat>summary:hover{color:#1B4B91}
+.jobs-cat>summary:focus-visible{outline:2px solid #2F6BC2;outline-offset:2px;border-radius:6px}
+.jobs-cat .skill-cat-n{margin-left:0}
+.jobs-cat .jobs-opts{gap:0;padding:0 0 6px 10px}
+.jobs-cat .jobs-opt{box-sizing:border-box}
 .jobs-main{min-width:0}
 .jobs-filter-toggle{display:none;appearance:none;width:100%;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--jobs-line);background:var(--jobs-surface);color:var(--jobs-ink);font:700 .95rem var(--body);cursor:pointer}
 .jobs-filter-toggle:focus-visible{outline:2px solid #2F6BC2;outline-offset:2px}
@@ -4188,7 +4198,7 @@ function picOf(kind,x){
 document.addEventListener("error",function(e){var t=e.target;if(t&&t.classList&&t.classList.contains("shot")){t.style.display="none";var art=t.parentNode&&t.parentNode.querySelector(".art");if(art)art.removeAttribute("aria-hidden");}},true);
 
 /* ============ Helpers ============ */
-var state = {tq:"",tcat:"",tav:"",thr:"",tsk:[],tsort:"",tpage:1,jq:"",jcat:"",jpay:"",jtype:""};
+var state = {tq:"",tcat:"",tav:"",thr:"",tsk:[],tskOpen:[],tsort:"",tpage:1,jq:"",jcat:"",jpay:"",jtype:""};
 function $(s,r){return (r||document).querySelector(s);}
 function availShort(a){a=a.replace("Available ","");return a.charAt(0).toUpperCase()+a.slice(1);}
 function init(n){return n.charAt(0);}
@@ -5430,7 +5440,7 @@ V.talent = function(){
     ?"Browse professional profiles by field, availability, and skills, then message the people you like from your client desk."
     :"Browse professional profiles by field, availability, and skills, then create an account to message the people you like.";
   var catOpts=[["","Any field"]].concat(Object.keys(CATS).map(function(k){return [k,CATS[k]];}));
-  var topSkills=talentTopSkills();
+  var skillGroups=talentSkillGroups(),skillN=0;
   var availOpts=[["","Any availability"],["Available full-time","Full-time"],["Available part-time","Part-time"]];
   return '<section class="jobs-board"><div class="wrap">'+
     '<header class="jobs-head"><h1>Find virtual assistants</h1><p>'+blurb+'</p></header>'+
@@ -5439,9 +5449,13 @@ V.talent = function(){
         '<div class="jobs-side-block"><h3>Field</h3>'+jobsFilterOpts("tcat",catOpts,state.tcat)+'</div>'+
         '<div class="jobs-side-block"><h3>Availability</h3>'+jobsFilterOpts("tav",availOpts,state.tav)+'</div>'+
         (TALENT.some(talentHours)?'<div class="jobs-side-block"><h3>Hours per week</h3>'+jobsFilterOpts("thr",[["","Any hours"],["0-19","Under 20"],["20-39","20 to 39"],["40-999","40 or more"]],state.thr)+'</div>':"")+
-        (topSkills.length?'<div class="jobs-side-block" role="group" aria-labelledby="tsk-h"><h3 id="tsk-h">Skills</h3><div class="jobs-opts">'+topSkills.map(function(k,i){
-          return '<label class="jobs-opt" for="tsk-'+i+'"><input type="checkbox" name="tsk" id="tsk-'+i+'" value="'+escAttr(skillKey(k))+'"'+(state.tsk.indexOf(skillKey(k))>=0?" checked":"")+'>'+escHtml(k)+'</label>';
-        }).join("")+'</div></div>':"")+
+        (skillGroups.length?'<div class="jobs-side-block" role="group" aria-labelledby="tsk-h"><h3 id="tsk-h">Skills</h3>'+skillGroups.map(function(g){
+          var on=g.skills.filter(function(x){return state.tsk.indexOf(x.k)>=0;}).length;
+          return '<details class="jobs-cat" data-cat="'+escAttr(g.cat)+'"'+(on||state.tskOpen.indexOf(g.cat)>=0?" open":"")+'><summary>'+escHtml(g.cat)+' <span class="skill-cat-n"'+(on?"":" hidden")+'>'+(on||"")+'</span></summary><div class="jobs-opts">'+g.skills.map(function(x){
+            var id="tsk-"+(skillN++);
+            return '<label class="jobs-opt" for="'+id+'"><input type="checkbox" name="tsk" id="'+id+'" value="'+escAttr(x.k)+'"'+(state.tsk.indexOf(x.k)>=0?" checked":"")+'>'+escHtml(x.t)+'</label>';
+          }).join("")+'</div></details>';
+        }).join("")+'</div>':"")+
         '<div class="jobs-side-block"><button type="button" class="jobs-clear" id="tclear">Clear all filters</button></div>'+
       '</aside>'+
       '<div class="jobs-main">'+
@@ -5458,17 +5472,27 @@ function talentHours(p){return parseInt(p.hours,10)||0;}
 /* Live skills arrive HTML-escaped from aao-api.js: the plain text, and the form used to compare them. */
 function skillText(v){return String(v).replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&#0?39;/g,"'").replace(/&amp;/g,"&").trim();}
 function skillKey(v){return skillText(v).toLowerCase();}
-/* The 10 skills listed by the most assistants (plain text; the caller escapes). */
-function talentTopSkills(){
-  var n=new Map();
+/* Every skill the assistants list, under the categories of aao-skills.js (the same ones as in the skill editor), as plain text; the caller escapes.
+   Skills that are not in that file go under "Other": the 10 listed by the most assistants, plus any that is ticked. */
+function talentSkillGroups(){
+  var n=new Map(),by={};
   TALENT.forEach(function(p){
     var seen={};
     (p.skills||[]).forEach(function(v){
       var k=skillKey(v);if(!k||seen["$"+k])return;seen["$"+k]=1;
-      var x=n.get(k);if(x)x.n++;else n.set(k,{n:1,t:skillText(v)});
+      var x=n.get(k);if(x)x.n++;else n.set(k,{k:k,n:1,t:skillText(v)});
     });
   });
-  return Array.from(n.values()).sort(function(a,b){return b.n-a.n||a.t.localeCompare(b.t);}).slice(0,10).map(function(x){return x.t;});
+  n.forEach(function(x){
+    var hit=findCatalogSkill(x.k),c=hit?hit.category:"Other";
+    if(hit)x.t=hit.name;
+    (by["$"+c]=by["$"+c]||[]).push(x);
+  });
+  return SKILL_CATEGORIES.filter(function(c){return c!=="Other";}).concat("Other").map(function(c){
+    var l=(by["$"+c]||[]).sort(function(a,b){return b.n-a.n||a.t.localeCompare(b.t);});
+    if(c==="Other")l=l.filter(function(x,i){return i<10||state.tsk.indexOf(x.k)>=0;});
+    return {cat:c,skills:l};
+  }).filter(function(g){return g.skills.length;});
 }
 function bindJobsFilterToggle(btnId,sideId){
   var btn=$(btnId?("#"+btnId):null),side=$(sideId?("#"+sideId):null);
@@ -5539,6 +5563,10 @@ V.talent.init = function(){
     if(resetPage)page=1;
     state.tq=q.value;state.tcat=selected("tcat");state.tav=selected("tav");state.thr=selected("thr");state.tsort=$("#tsort").value;state.tpage=page;
     state.tsk=Array.prototype.map.call(side.querySelectorAll('input[name="tsk"]:checked'),function(el){return el.value;});
+    side.querySelectorAll(".jobs-cat").forEach(function(d){
+      var n=d.querySelectorAll("input:checked").length,c=d.querySelector(".skill-cat-n");
+      c.hidden=!n;c.textContent=n||"";
+    });
     var hrs=state.thr?state.thr.split("-"):null;
     var t=q.value.trim().toLowerCase();
     var list=TALENT.filter(function(p){
@@ -5576,6 +5604,10 @@ V.talent.init = function(){
     var next=+btn.getAttribute("data-p");if(!next||next===page)return;
     page=next;run(false);var top=$("#tres");if(top)top.scrollIntoView({behavior:scrollMode(),block:"start"});
   });
+  /* Remember which skill categories are open, so a refresh of the list does not close them. */
+  side.addEventListener("toggle",function(){
+    state.tskOpen=Array.prototype.map.call(side.querySelectorAll(".jobs-cat[open]"),function(d){return d.getAttribute("data-cat");});
+  },true);
   $("#tsort").addEventListener("change",function(){run(true);});
   $("#tclear").addEventListener("click",function(){
     side.querySelectorAll('input[type="radio"]').forEach(function(el){el.checked=el.value==="";});
