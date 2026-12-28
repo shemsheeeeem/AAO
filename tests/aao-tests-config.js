@@ -33,6 +33,8 @@
   var name = (u && u.user_metadata && u.user_metadata.full_name) || "", email = (u && u.email) || "";
   if (!name) { var d = demoUser(); if (d) { name = d.name || ""; email = d.email || ""; } }
   window.AAO_TESTS_LIVE = !!base;
+  /* Settles when the saved sign-in was checked, and renewed if it had expired (or after 10 seconds). */
+  var renewDone, signInRenewed = new Promise(function (resolve) { renewDone = resolve; setTimeout(resolve, 10000); });
   if (base) installTranslator();
 
   /* TRANSLATOR (AAO, 28 Nov 2026). The pages in this folder were written for Shem's original server. AAO's API (the job-board
@@ -144,6 +146,20 @@
       };
     }
 
+    /* May this person start the test? Visitors (401) and other accounts (403) are told before they start, not after the last question.
+       A saved sign-in that has just expired is renewed first, so an assistant is never turned away for that. */
+    function eligibility(path) {
+      function ask() { return realFetch(base + path, { credentials: "omit", headers: auth() }); }
+      return ask().then(function (res) {
+        return res.status === 401 && session() ? signInRenewed.then(ask) : res;
+      }).then(function (res) {
+        if (res.status === 401 || res.status === 403) return reply(200, { eligible: false, message: "Please log in as a virtual assistant to take this test." });
+        return res.json().catch(function () { return {}; }).then(function (j) {
+          return res.ok ? reply(200, camel(j.data)) : reply(res.status, { error: errText(j, res.status) });
+        });
+      });
+    }
+
     function route(method, path, query, init) {
       var m;
       if (method === "POST" && path === "/english" && init && typeof FormData !== "undefined" && init.body instanceof FormData) return englishSubmit(init.body);
@@ -180,7 +196,8 @@
         if (query.get("style")) p.set("style", query.get("style"));
         return api("GET", admin + "/" + m[1] + "?" + p).then(function (d) { return reply(200, { results: (d || []).map(testRow) }); });
       }
-      /* Everything else (submit DISC / Reasoning, eligibility, reports): same address, unwrapped. */
+      if (method === "GET" && /^\/(disc|reasoning|english)\/eligibility$/.test(path)) return eligibility(path);
+      /* Everything else (submit DISC / Reasoning, reports): same address, unwrapped. */
       return realFetch(base + path + (String(query) ? "?" + query : ""), Object.assign({}, init, { credentials: "omit" })).then(function (res) {
         return res.json().catch(function () { return {}; }).then(function (j) {
           if (!res.ok) return reply(res.status, { error: errText(j, res.status) });
@@ -232,9 +249,10 @@
         var client = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey, {
           auth: { flowType: "pkce", persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: STORAGE_KEY }
         });
-        client.auth.getSession();
-      } catch (e) { /* the saved token is still used */ }
+        client.auth.getSession().then(renewDone, renewDone);
+      } catch (e) { renewDone(); /* the saved token is still used */ }
     };
+    sc.onerror = function () { renewDone(); };
     document.head.appendChild(sc);
   }
 
