@@ -342,6 +342,7 @@ Download the file and open it in Chrome, Edge, Safari or Firefox, or serve it fr
         state.candidate = { name, email };
       }
       state.startedAt = new Date().toISOString();
+      if (window.AAO_TEST_STARTED) state.flags.attempt = window.AAO_TEST_STARTED();
       window.addEventListener("beforeunload", beforeUnload);
       goToSection(0);
     };
