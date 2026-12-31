@@ -23,7 +23,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Marcellus&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="messaging.css">
+<!-- Fetch every script of this page together. Without this the browser fetches them one after another, because the security policy above
+     stops it from looking ahead. They still run in their own order, further down. Keep this list the same as the script tags there. -->
+<link rel="preload" as="script" href="aao-config.js">
+<link rel="preload" as="script" href="aao-contact-guard.js">
+<link rel="preload" as="script" href="aao-skills.js">
+<link rel="preload" as="script" href="aao-api.js">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0" integrity="sha384-gnyZit14c5lnGcarmA166QQjjJXpucw25ogZXuwH3HxxY904zHkBqmxVpelsPorb" crossorigin="anonymous">
+<link rel="preload" as="script" href="messaging-config.js">
+<link rel="preload" as="script" href="messaging.js">
+<link rel="preload" as="script" href="payments-config.js">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js" integrity="sha384-HOvlOYPIs/zjoIkWUGXkVmXsjr8GuZLV+Q+rcPwmJOVZVpvTSXQChiN4t9Euv9Vc" crossorigin="anonymous" fetchpriority="low">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollTrigger.min.js" integrity="sha384-P8VzCVnT9NBUkMrpcIZrJbA7EBjJvh/fJS6PmP+4nLIM284DtsImIv8D0fFjIkeh" crossorigin="anonymous" fetchpriority="low">
+<link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/ScrollToPlugin.min.js" integrity="sha384-dUEYjN2xd8Wk4WIZYrCpK7Ww7+r/LVtVebVp8skuwm9bKGoVo2bZrWuA79w8TI+v" crossorigin="anonymous" fetchpriority="low">
 <script>
+/* Live site only: open the connection to the API early. */
+if(/(^|\.)findmyaao\.com$/.test(location.hostname)){var ac=document.createElement("link");ac.rel="preconnect";ac.href="https://api.findmyaao.com";ac.crossOrigin="anonymous";document.head.appendChild(ac);}
 /* Home page only: fetch the main picture straight away instead of after the page is drawn. */
 if(/^#?(home)?$/.test(location.hash)){var hp=document.createElement("link");hp.rel="preload";hp.as="image";hp.href="assets/hero-still.webp";hp.setAttribute("fetchpriority","high");document.head.appendChild(hp);}
 </script>
